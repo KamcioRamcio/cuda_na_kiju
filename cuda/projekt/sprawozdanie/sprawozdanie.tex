@@ -1,0 +1,468 @@
+% =============================================================================
+%  Sprawozdanie — Obliczenia iloczynu macierzy na GPU (thread coarsening)
+%  Przedmiot: Programowanie Równoległe (PR), lato 2026
+%
+%  SZABLON. Wypełnij pola oznaczone  >>> ... <<<  oraz \TODO{...}.
+%  Liczby wstaw z plików wyników (wyniki_vdi.csv) i raportów profilera.
+%  Struktura odwzorowuje WPROST listy wymagań z pr_requirements.md.
+%
+%  Kompilacja (zalecane):
+%     latexmk -pdf sprawozdanie.tex
+%  lub:
+%     pdflatex sprawozdanie.tex  (x2, dla spisu treści i odnośników)
+%
+%  Wymagane pakiety są w standardowej dystrybucji TeX Live / MiKTeX.
+%  Wykresy i rysunki wstawiasz przez \includegraphics — patrz makro \rysunek.
+% =============================================================================
+\documentclass[11pt,a4paper]{article}
+
+% --- język i kodowanie ---
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[polish]{babel}
+\usepackage{lmodern}
+
+% --- matematyka ---
+\usepackage{amsmath,amssymb}
+
+% --- tabele i grafika ---
+\usepackage{booktabs}      % \toprule \midrule \bottomrule
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{float}         % [H]
+\usepackage{caption}
+\usepackage{siunitx}       % liczby z jednostkami: \num, \SI
+\sisetup{output-decimal-marker={,}, group-separator={\,}}
+
+% --- kod źródłowy ---
+\usepackage{listings}
+\usepackage{xcolor}
+
+% --- układ strony, nagłówki, linki ---
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+% =============================================================================
+%  Ustawienia wyglądu
+% =============================================================================
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small Mnożenie macierzy na GPU — thread coarsening}
+\rhead{\small PR, lato 2026}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% kolory do listingu kodu CUDA
+\definecolor{codekw}{rgb}{0.10,0.10,0.65}
+\definecolor{codecmt}{rgb}{0.30,0.55,0.30}
+\definecolor{codestr}{rgb}{0.60,0.20,0.10}
+\definecolor{codebg}{rgb}{0.97,0.97,0.97}
+
+\lstdefinestyle{cuda}{
+  language=C++,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{codekw}\bfseries,
+  commentstyle=\color{codecmt}\itshape,
+  stringstyle=\color{codestr},
+  backgroundcolor=\color{codebg},
+  numbers=left, numberstyle=\tiny\color{gray}, numbersep=6pt,
+  showstringspaces=false,
+  breaklines=true,
+  frame=single, rulecolor=\color{gray!40},
+  morekeywords={__global__,__shared__,__restrict__,__syncthreads,threadIdx,blockIdx,blockDim,gridDim,cudaMalloc,cudaMemcpy,cudaEvent_t,float,int},
+  captionpos=b
+}
+\lstset{style=cuda}
+
+% makro na "do uzupełnienia" — widoczne na czerwono w PDF
+\newcommand{\TODO}[1]{{\color{red}\textbf{[DO UZUPEŁNIENIA: #1]}}}
+\newcommand{\val}[1]{{\color{blue}\underline{\hspace{1.2cm}}}\,#1} % miejsce na liczbę
+
+% makro na rysunek z placeholderem (kompiluje się BEZ pliku graficznego)
+% Użycie: \rysunek{etykieta}{podpis}{sciezka_do_pliku_lub_pusta}
+\newcommand{\rysunek}[3]{%
+  \begin{figure}[H]\centering
+  \def\rystmp{#3}%
+  \ifx\rystmp\empty
+    \fbox{\parbox[c][4cm][c]{0.8\linewidth}{\centering\color{red}
+      [MIEJSCE NA RYSUNEK #1 — wstaw \texttt{\textbackslash includegraphics}]}}%
+  \else
+    \includegraphics[width=0.8\linewidth]{#3}%
+  \fi
+  \caption{#2}\label{fig:#1}
+  \end{figure}}
+
+% =============================================================================
+%  Strona tytułowa
+% =============================================================================
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{2cm}
+{\Large\bfseries Politechnika \TODO{nazwa uczelni / wydziału}}\\[0.3cm]
+{\large Programowanie Równoległe — projekt, lato 2026}\\[2.5cm]
+
+\rule{\linewidth}{0.5pt}\\[0.4cm]
+{\huge\bfseries Obliczenia iloczynu macierzy\\ na procesorach karty graficznej}\\[0.3cm]
+{\Large Wpływ liczby wyników obliczanych przez wątek\\ (thread coarsening / register tiling) na wydajność}\\[0.4cm]
+\rule{\linewidth}{0.5pt}\\[2.5cm]
+
+{\large
+\begin{tabular}{rl}
+Autor(zy): & \TODO{imię i nazwisko, nr indeksu}\\[0.3cm]
+Grupa: & \TODO{grupa laboratoryjna}\\[0.3cm]
+Prowadzący: & \TODO{prowadzący}\\[0.3cm]
+Data: & \today\\
+\end{tabular}}
+
+\vfill
+{\small Karta docelowa: NVIDIA GeForce GTX 1080 (Compute Capability 6.1)}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% =============================================================================
+\section{Cel i teza projektu}
+% =============================================================================
+Celem projektu jest zbadanie, czy zwiększenie ilości pracy wykonywanej przez pojedynczy
+wątek — tzn. obliczanie przez wątek więcej niż jednego elementu macierzy wynikowej $C$
+(\emph{thread coarsening} / \emph{register tiling}) — prowadzi do wzrostu efektywności
+kafelkowanego mnożenia macierzy w CUDA, dla bloków wątków o rozmiarach $16\times16$ oraz
+$32\times32$.
+
+\paragraph{Teza.} Zwiększanie liczby wyników na wątek $W$ podnosi parametr CGMA (krotność
+wykorzystania danych pobranych z pamięci globalnej), co skraca czas obliczeń ograniczonych
+pasmem pamięci. Jednak po przekroczeniu progu zasobów multiprocesora (rejestry, pamięć
+współdzielona) spada jego zajętość (\emph{occupancy}) i wydajność maleje. Spodziewamy się
+zatem \textbf{optimum pośredniego}, a nie monotonicznej poprawy.
+
+\paragraph{Oznaczenia.} Mikro-kafelek liczony przez wątek ma rozmiar $T_M\times T_N$,
+liczba wyników na wątek $W=T_M\cdot T_N$. Blok ma rozmiar $BS\times BS$ i liczy kafelek
+$C$ o rozmiarze $B_M\times B_N=(BS\,T_M)\times(BS\,T_N)$; głębokość kroku $B_K=BS$.
+
+% =============================================================================
+\section{Środowisko obliczeniowe}
+% =============================================================================
+Eksperymenty wykonano na karcie \textbf{\TODO{karta, na której padły wyniki}}. Liczby do
+sprawozdania pochodzą z karty docelowej GeForce GTX 1080 (CC 6.1); kod tworzono i
+odpluskwiano lokalnie na \TODO{karta lokalna, np. RTX 3070 Ti, CC 8.6}.
+
+\begin{table}[H]\centering
+\caption{Parametry środowiska (T1). Wartości z \texttt{deviceQuery}/\texttt{nvidia-smi}.}
+\begin{tabular}{lcc}
+\toprule
+Parametr & Maszyna lokalna & Maszyna docelowa (VDI)\\
+\midrule
+GPU & \TODO{} & GeForce GTX 1080\\
+Compute Capability & \TODO{} & 6.1\\
+Liczba SM & \TODO{} & 20\\
+Maks. wątków / SM & \TODO{} & 2048\\
+Maks. bloków / SM & \TODO{} & 32\\
+Pamięć współdz. / blok & \TODO{} & \SI{49152}{\byte}\\
+Pamięć współdz. / SM & \TODO{} & \SI{98304}{\byte}\\
+Rejestry / SM & \TODO{} & 65536\\
+Profiler & \texttt{ncu}/\texttt{nsys} & \texttt{nvprof}\\
+CUDA Toolkit & \TODO{} & \TODO{}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent\textbf{Uwaga metodologiczna.} \texttt{nvprof} nie działa na architekturze Ampere
+(CC~8.6); lokalnie profilowano przez Nsight Compute (\texttt{ncu}), na karcie docelowej
+przez \texttt{nvprof}. Nazwy metryk różnią się między narzędziami (mapowanie — zał.
+\ref{sec:zal}).
+
+% =============================================================================
+\section{Część teoretyczna}
+% =============================================================================
+
+\subsection{Kafelkowanie i hierarchia pamięci}
+Naiwne mnożenie macierzy jest ograniczone pasmem pamięci globalnej (PG): na jeden wynik
+przypada $\sim$2 odczyty z PG i jedno mnożenie-z-akumulacją, więc CGMA${}\approx 1$.
+Kafelkowanie (tiling) wprowadza pamięć współdzieloną (PW): raz pobrany kafelek $BS\times BS$
+jest użyty przez wiele wątków, co podnosi CGMA do $\approx BS$. \emph{Coarsening} dokłada
+trzeci poziom reuse — w \textbf{rejestrach}: wątek wczytuje $T_M$ elementów $A$ i $T_N$
+elementów $B$ z PW do rejestrów i wykonuje z nich $T_M\cdot T_N$ operacji MAD, używając
+każdego elementu $A$ — $T_N$ razy, a $B$ — $T_M$ razy.
+
+\rysunek{R1}{Hierarchia pamięci PG$\to$PW$\to$rejestry i miejsca wielokrotnego użycia
+danych. Strzałki wskazują linie kodu z listingu~\ref{lst:kernel}.}{}
+
+\subsection{Dostęp do pamięci globalnej — łączenie transakcji (coalescing)}
+Warp (32 wątki) wykonuje jeden dostęp do PG łącznie, jeśli wątki trafiają w sąsiednie
+słowa — wówczas powstaje jedna transakcja \SI{128}{\byte}. W kodzie sąsiednie wątki różnią
+się \texttt{threadIdx.x} i czytają sąsiednie \emph{kolumny} $A$ i $B$ (oraz zapisują
+sąsiednie kolumny $C$), co zapewnia pełne łączenie. To uzasadnia, dlaczego wątek liczy
+komórki ze \emph{skokiem} $BS$ (\texttt{tx + j*BS}), a nie przyległy blok $T_M\times T_N$.
+
+\rysunek{R2}{Łączenie dostępów przy ładowaniu wiersza kafelka $A$/$B$ z PG do PW: warp =
+jedna transakcja. Odniesienie do linii ładowania w listingu~\ref{lst:kernel}.}{}
+
+\subsection{Pamięć współdzielona — banki}
+PW dzieli się na 32 banki. Konflikt banków (różne słowa, ten sam bank) serializuje dostęp.
+W kodzie odczyt \texttt{Bs[k][tx+j*BS]} mapuje sąsiednie \texttt{tx} na sąsiednie banki
+(brak konfliktu), a \texttt{As[ty+i*BS][k]} jest tym samym słowem dla całego warpa
+(broadcast — bez kary).
+
+\rysunek{R3}{Rozkład 32 banków PW i brak konfliktu przy odczycie \texttt{Bs[k][tx+j*BS]}.}{}
+
+\rysunek{R5}{Mapowanie wątek$\to$komórki $C$ ze skokiem $BS$ (zachowanie coalescingu)
+w porównaniu z układem przyległego bloku.}{}
+
+\subsection{Obliczenie CGMA (na podstawie wariantów kodu)}\label{sec:cgma}
+Blok wykonuje $2\,B_M B_N N$ operacji i pobiera z PG $(B_M+B_N)N$ słów, zatem
+\begin{equation}
+\mathrm{CGMA}=\frac{2\,B_M B_N N}{(B_M+B_N)N}=\frac{2\,B_M B_N}{B_M+B_N}
+=\frac{2}{\dfrac{1}{B_M}+\dfrac{1}{B_N}},\qquad B_M=BS\,T_M,\; B_N=BS\,T_N.
+\end{equation}
+Wartości teoretyczne (zgodne z modelem $BS$ / $\tfrac{4}{3}BS$ / $2BS$ z opisu zadania):
+
+\begin{table}[H]\centering
+\caption{Wolumen pamięci współdzielonej i CGMA dla badanych wariantów (T2).}
+\begin{tabular}{ccccccc}
+\toprule
+$T_M\times T_N$ & $W$ & słowa PW/krok & PW/blok ($BS{=}32$) & PW/blok ($BS{=}16$) & CGMA ($BS{=}32$) & CGMA ($BS{=}16$)\\
+\midrule
+$1\times1$ & 1  & $2BS^2$ & \SI{8192}{\byte}  & \SI{2048}{\byte} & 32   & 16\\
+$1\times2$ & 2  & $3BS^2$ & \SI{12288}{\byte} & \SI{3072}{\byte} & 42,7 & 21,3\\
+$2\times1$ & 2  & $3BS^2$ & \SI{12288}{\byte} & \SI{3072}{\byte} & 42,7 & 21,3\\
+$2\times2$ & 4  & $4BS^2$ & \SI{16384}{\byte} & \SI{4096}{\byte} & 64   & 32\\
+$2\times4$ & 8  & $6BS^2$ & \SI{24576}{\byte} & \SI{6144}{\byte} & 85,3 & 42,7\\
+$4\times2$ & 8  & $6BS^2$ & \SI{24576}{\byte} & \SI{6144}{\byte} & 85,3 & 42,7\\
+$4\times4$ & 16 & $8BS^2$ & \SI{32768}{\byte} & \SI{8192}{\byte} & 128  & 64\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Wielkość przesyłanych danych do/z pamięci globalnej}
+Macierz $A$ jest czytana $N/B_N$ razy, $B$ — $N/B_M$ razy, więc łączny ruch odczytu
+\begin{equation}
+\text{ruch}_\text{PG}=N^3\!\left(\frac{1}{B_M}+\frac{1}{B_N}\right)\text{ słów}\;+\;N^2
+\text{ (zapis $C$)}.
+\end{equation}
+Wzrost $W$ (większy kafelek bloku) zmniejsza liczbę redundantnych pobrań — co potwierdzamy
+pomiarem \texttt{dram\_read\_bytes} (sekcja~\ref{sec:wyniki}).
+
+\subsection{Teoretyczna maksymalna liczba wyników na wątek}
+W PW bloku ($\SI{49152}{\byte}$, słowo \SI{4}{\byte}) mieści się
+$49152/4/BS^2$ kafelków $BS\times BS$:
+\begin{itemize}[nosep]
+  \item $BS=32$: $12$ kafelków $\Rightarrow$ po 6 z $A$ i $B$ $\Rightarrow$ \textbf{36 wyników/wątek} ($6\times6$);
+  \item $BS=16$: $48$ kafelków $\Rightarrow$ po 24 $\Rightarrow$ \textbf{576 wyników/wątek} ($24\times24$).
+\end{itemize}
+Przy takim zużyciu PW na SM mieści się $\sim$1 blok $\Rightarrow$ drastyczny spadek
+zajętości. Maksimum z PW nie jest więc praktycznym optimum (patrz occupancy niżej).
+
+\subsection{Zajętość multiprocesora (occupancy) — GTX 1080}
+Liczba rezydentnych bloków to minimum z limitów: wątki (2048/SM), bloki (32/SM),
+rejestry (65536/SM), PW (\SI{98304}{\byte}/SM). Dla $BS=32$ (1024 wątki/blok) już limit
+wątków daje co najwyżej 2 bloki/SM; rosnące $W$ zwiększa liczbę rejestrów/wątek i może
+zredukować to do 1 bloku ($\Rightarrow$ occupancy 50\,\%). Dla $BS=16$ (256 wątków)
+ograniczeniem są zwykle wątki/rejestry, nie PW — stąd inne optimum $W$.
+
+\begin{table}[H]\centering
+\caption{Limit rezydentnych bloków na SM (GTX 1080) — analiza teoretyczna.}
+\begin{tabular}{lccccc}
+\toprule
+$BS$ & $T_M\times T_N$ & PW/blok & limit z wątków & limit z PW/SM & bloki rezydentne\\
+\midrule
+32 & $1\times1$ & \SI{8192}{\byte}  & 2 & 12 & 2\\
+32 & $2\times2$ & \SI{16384}{\byte} & 2 & 6  & 2 / \TODO{wg rejestrów}\\
+32 & $4\times4$ & \SI{32768}{\byte} & 2 & 3  & \TODO{wg rejestrów}\\
+16 & $1\times1$ & \SI{2048}{\byte}  & 8 & 48 & 8\\
+16 & $2\times2$ & \SI{4096}{\byte}  & 8 & 24 & 8\\
+16 & $4\times4$ & \SI{8192}{\byte}  & 8 & 12 & 8 / \TODO{wg rejestrów}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =============================================================================
+\section{Implementacja}
+% =============================================================================
+Zaimplementowano jeden parametryczny kernel \texttt{gemmCoarse<BS,TM,TN>} (ten sam wzorzec
+dostępu dla wszystkich wariantów — uczciwe porównanie). Akumulatory $T_M\times T_N$ trzymane
+są w rejestrach (\texttt{float acc[TM][TN]}); w pętli po $K$ wątek przenosi fragmenty $A$/$B$
+z PW do rejestrów i wykonuje $T_M\cdot T_N$ operacji MAD.
+
+\lstinputlisting[caption={Jądro \texttt{gemmCoarse} — fragment obliczeniowy (pełny kod:
+\texttt{../src/matrixMul\_coarse.cu}).},label={lst:kernel},
+linerange={68-138}]{../src/matrixMul_coarse.cu}
+
+\paragraph{Powiązanie kodu z teorią.} Ładowanie PG$\to$PW (linie z \texttt{As[r][tx]},
+\texttt{Bs[ty][c]}) — coalescing (rys.~\ref{fig:R2}); przeniesienie do rejestrów
+(\texttt{aReg}, \texttt{bReg}) i pętla MAD — reuse (rys.~\ref{fig:R1}); zapis
+\texttt{C[r*N+c]} — łączony zapis.
+
+% =============================================================================
+\section{Test poprawności}
+% =============================================================================
+Dla wiarygodności testu dane wejściowe są \textbf{niejednorodne i zależne od obu indeksów}
+(ze znakiem): $a_{ij}=((7i+3j)\bmod 13)-6$, $b_{ij}=((5i+11j)\bmod 17)-8$. Dzięki temu błąd
+organizacji dostępu (transpozycja, przesunięcie indeksu) zmienia wynik i zostaje wykryty.
+Weryfikacja: pełne porównanie z referencją CPU dla małego $N$ oraz wyrywkowe (1024 losowych
+elementów liczonych pełnym iloczynem skalarnym) dla $N=3072$.
+
+\begin{table}[H]\centering
+\caption{Wynik testu poprawności wszystkich wariantów.}
+\begin{tabular}{lcccc}
+\toprule
+$T_M\times T_N$ & $W$ & $BS{=}16$ & $BS{=}32$ & uwagi\\
+\midrule
+$1\times1$ & 1  & \TODO{PASS/FAIL} & \TODO{} & \\
+$1\times2$ & 2  & \TODO{} & \TODO{} & \\
+$2\times1$ & 2  & \TODO{} & \TODO{} & \\
+$2\times2$ & 4  & \TODO{} & \TODO{} & \\
+$1\times4$ & 4  & \TODO{} & \TODO{} & \\
+$4\times1$ & 4  & \TODO{} & \TODO{} & \\
+$2\times4$ & 8  & \TODO{} & \TODO{} & \\
+$4\times2$ & 8  & \TODO{} & \TODO{} & \\
+$4\times4$ & 16 & \TODO{} & \TODO{} & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =============================================================================
+\section{Plan eksperymentów}
+% =============================================================================
+\subsection{Uzasadnienie wielkości instancji}
+Wybrano $N=\TODO{3072 (lub 4096/6144)}$. GTX 1080 ma 20 SM po max 2 bloki $32\times32$
+(40 bloków = 40\,960 wątków), co przy jednym wyniku/wątek daje minimalne nasycenie
+„co najmniej $256\times160$ wyników”. Aby przy $W$ do 16 nadal nasycić kartę, tablica $C$
+musi być wielokrotnie większa; $N=3072$ daje $N^2\approx 9{,}4$ mln elementów (rząd
+$\sim$230$\times$ próg), więc każdy SM dostaje setki bloków, a fazy rozbiegu/wybiegu są
+pomijalne. Ponadto $3072=2^{10}\cdot3$ dzieli się przez $16,32,64,128$ — pasuje do
+\emph{wszystkich} kombinacji bez warunków brzegowych. Trzy macierze: $3\cdot3072^2\cdot4\,
+\text{B}\approx\SI{113}{\mega\byte}$ (mieści się w 8 GB).
+
+\subsection{Zbadane przypadki i konfiguracje uruchomienia}
+Warianty: $W\in\{1,2,4,8,16\}$ poprzez $T_M\times T_N\in\{1\times1,\,1\times2,\,2\times1,\,
+2\times2,\,1\times4,\,4\times1,\,2\times4,\,4\times2,\,4\times4\}$, dla $BS\in\{16,32\}$ —
+łącznie do 18 uruchomień. Czas mierzony zegarem GPU (\texttt{cudaEvent}) z rozgrzewką i
+uśrednianiem po $\TODO{30}$ powtórzeniach; zegar GPU \TODO{zablokowany / nie} przez
+\texttt{nvidia-smi -lgc}. Każda konfiguracja powtórzona \TODO{3} razy.
+
+% =============================================================================
+\section{Wyniki}\label{sec:wyniki}
+% =============================================================================
+\begin{table}[H]\centering
+\caption{Wyniki dla $BS=32$ (T3). Źródło: \texttt{wyniki\_vdi.csv} + profiler.}
+\begin{tabular}{ccccccc}
+\toprule
+$T_M\times T_N$ & $W$ & rej./wątek & czas [ms] & GFLOP/s & occupancy & gld\_transactions\\
+\midrule
+$1\times1$ & 1  & \TODO{} & \TODO{} & \TODO{} & \TODO{} & \TODO{}\\
+$1\times2$ & 2  & \TODO{} & \TODO{} & \TODO{} & \TODO{} & \TODO{}\\
+$2\times1$ & 2  & \TODO{} & \TODO{} & \TODO{} & \TODO{} & \TODO{}\\
+$2\times2$ & 4  & \TODO{} & \TODO{} & \TODO{} & \TODO{} & \TODO{}\\
+$2\times4$ & 8  & \TODO{} & \TODO{} & \TODO{} & \TODO{} & \TODO{}\\
+$4\times4$ & 16 & \TODO{} & \TODO{} & \TODO{} & \TODO{} & \TODO{}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]\centering
+\caption{Wyniki dla $BS=16$ (T4).}
+\begin{tabular}{ccccccc}
+\toprule
+$T_M\times T_N$ & $W$ & rej./wątek & czas [ms] & GFLOP/s & occupancy & gld\_transactions\\
+\midrule
+$1\times1$ & 1  & \TODO{} & \TODO{} & \TODO{} & \TODO{} & \TODO{}\\
+$2\times2$ & 4  & \TODO{} & \TODO{} & \TODO{} & \TODO{} & \TODO{}\\
+$4\times4$ & 16 & \TODO{} & \TODO{} & \TODO{} & \TODO{} & \TODO{}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\rysunek{wykres-gflops}{GFLOP/s w funkcji liczby wyników na wątek $W$, dwie krzywe
+($BS=16$ i $BS=32$). Główny wynik projektu.}{}
+
+\rysunek{wykres-occ}{Zajętość (\texttt{achieved\_occupancy}) w funkcji $W$ — wyjaśnia
+spadek wydajności.}{}
+
+\rysunek{wykres-dram}{\texttt{dram\_read\_bytes} (lub \texttt{gld\_transactions}) w funkcji
+$W$ — malejąca redundancja pobrań z PG.}{}
+
+\subsection{Intensywność arytmetyczna z pomiarów}
+Na podstawie metryk profilera:
+\begin{equation}
+\mathrm{AI}=\frac{2N^3}{\texttt{dram\_read\_bytes}+\texttt{dram\_write\_bytes}}
+\quad[\text{FLOP/bajt}].
+\end{equation}
+
+\begin{table}[H]\centering
+\caption{CGMA teoretyczne vs intensywność arytmetyczna zmierzona.}
+\begin{tabular}{cccc}
+\toprule
+$T_M\times T_N$ & $W$ & CGMA teor. & AI zmierzona [FLOP/B]\\
+\midrule
+$1\times1$ & 1 & \TODO{} & \TODO{}\\
+$2\times2$ & 4 & \TODO{} & \TODO{}\\
+$4\times4$ & 16 & \TODO{} & \TODO{}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =============================================================================
+\section{Interpretacja wyników}
+% =============================================================================
+Każdy charakterystyczny punkt krzywej wiążemy z metryką profilera i mechanizmem
+sprzętowym (wzorzec: \emph{obserwacja $\to$ liczba $\to$ mechanizm}).
+
+\begin{itemize}[leftmargin=1.4em]
+  \item \textbf{Wzrost przy $W{:}\,1\to4$:} \TODO{GFLOP/s z X do Y; CGMA z .. do ..;
+        spadek \texttt{dram\_read\_bytes} — mniej redundantnych pobrań.}
+  \item \textbf{Spadek przy dużym $W$:} \TODO{wzrost rejestrów/wątek (ptxas), spadek
+        liczby rezydentnych bloków i \texttt{achieved\_occupancy} — utrata zdolności
+        ukrywania opóźnień; ewentualny spill do pamięci lokalnej.}
+  \item \textbf{$1\times2$ vs $2\times1$:} \TODO{różnica wynikająca z układu dostępu /
+        coalescingu.}
+  \item \textbf{$BS=16$ vs $BS=32$:} \TODO{różne położenie optimum — inne limity zasobów.}
+\end{itemize}
+
+\paragraph{Niepowodzenia / ograniczenia.} \TODO{komunikaty (np. odrzucenie konfiguracji
+przy przekroczeniu \SI{49152}{\byte} PW), throttling, brak stabilnego zegara — opisz jeśli
+wystąpiły.}
+
+% =============================================================================
+\section{Wnioski}
+% =============================================================================
+\begin{enumerate}[leftmargin=1.6em]
+  \item Optimum $W$ dla $BS=16$: \TODO{}, dla $BS=32$: \TODO{}.
+  \item Coarsening pomaga do progu zasobów; powyżej — spadek przez occupancy (poparte
+        liczbami z tab.~\TODO{}).
+  \item Rola rozmiaru bloku: \TODO{}.
+  \item Zgodność teorii (CGMA) z pomiarem (AI) i rola cache L2: \TODO{}.
+\end{enumerate}
+
+% =============================================================================
+\section{Załączniki}\label{sec:zal}
+% =============================================================================
+\begin{itemize}[nosep]
+  \item Kod źródłowy: \texttt{../src/matrixMul\_coarse.cu}, \texttt{Makefile},
+        \texttt{run\_experiments.sh}.
+  \item Surowe wyniki: \texttt{wyniki\_vdi.csv}, \texttt{wyniki\_local.csv}.
+  \item Raporty profilera: \texttt{*.ncu-rep}, \texttt{prof\_*.csv}.
+  \item Logi środowiska: \texttt{deviceQuery}, \texttt{nvidia-smi}.
+\end{itemize}
+
+\paragraph{Mapowanie metryk profilera.}
+\begin{table}[H]\centering
+\small
+\begin{tabular}{lll}
+\toprule
+Wielkość & \texttt{nvprof} (CC 6.1) & \texttt{ncu} (CC 8.6)\\
+\midrule
+Zajętość osiągnięta & \texttt{achieved\_occupancy} & \texttt{sm\_\_warps\_active.avg.pct...}\\
+Transakcje load global & \texttt{gld\_transactions} & \texttt{l1tex\_\_t\_sectors...op\_ld.sum}\\
+Bajty DRAM odczyt & \texttt{dram\_read\_bytes} & \texttt{dram\_\_bytes\_read.sum}\\
+Konflikty banków PW & --- & \texttt{l1tex\_\_data\_bank\_conflicts...}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}
