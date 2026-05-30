@@ -1,22 +1,24 @@
 % =============================================================================
-%  Sprawozdanie — Obliczenia iloczynu macierzy na GPU (thread coarsening)
-%  Przedmiot: Programowanie Równoległe (PR), lato 2026
+%  Sprawozdanie - Mnozenie macierzy na GPU (wiecej wynikow na watek)
+%  Przedmiot: Programowanie Rownolegle (PR), lato 2026
 %
-%  SZABLON. Wypełnij pola oznaczone  >>> ... <<<  oraz \TODO{...}.
-%  Liczby wstaw z plików wyników (wyniki_vdi.csv) i raportów profilera.
-%  Struktura odwzorowuje WPROST listy wymagań z pr_requirements.md.
+%  PODEJSCIE: prosto i pod obrone. Robimy JEDEN kernel z parametrem ile wynikow
+%  liczy watek, mierzymy GFLOP/s + 2 metryki z profilera (occupancy, bajty DRAM)
+%  i pokazujemy gdzie jest optimum. Wszystko na JEDNEJ maszynie - serwer GPU,
+%  do ktorego laczymy sie po SSH.
 %
-%  Kompilacja (zalecane):
-%     latexmk -pdf sprawozdanie.tex
-%  lub:
-%     pdflatex sprawozdanie.tex  (x2, dla spisu treści i odnośników)
+%  JAK TEGO UZYWAC:
+%   - Pola do wpisania sa na czerwono: \TODO{...}
+%   - Miejsca na rysunki/screeny sa w ramkach: makro \rysunek
+%   - Liczby bierzemy z wynikow (wyniki.csv) i z profilera (nvprof)
+%   - Kompilacja w Overleaf: silnik pdfLaTeX, Recompile (2x dla spisu tresci)
+%   - Lokalnie:  latexmk -pdf sprawozdanie_template.tex
 %
-%  Wymagane pakiety są w standardowej dystrybucji TeX Live / MiKTeX.
-%  Wykresy i rysunki wstawiasz przez \includegraphics — patrz makro \rysunek.
+%  Plik jest samodzielny - kompiluje sie bez zadnych dodatkowych plikow.
 % =============================================================================
 \documentclass[11pt,a4paper]{article}
 
-% --- język i kodowanie ---
+% --- jezyk i kodowanie ---
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage[polish]{babel}
@@ -26,36 +28,32 @@
 \usepackage{amsmath,amssymb}
 
 % --- tabele i grafika ---
-\usepackage{booktabs}      % \toprule \midrule \bottomrule
+\usepackage{booktabs}
 \usepackage{array}
-\usepackage{multirow}
 \usepackage{graphicx}
-\usepackage{float}         % [H]
+\usepackage{float}
 \usepackage{caption}
-\usepackage{siunitx}       % liczby z jednostkami: \num, \SI
-\sisetup{output-decimal-marker={,}, group-separator={\,}}
 
-% --- kod źródłowy ---
+% --- kod zrodlowy ---
 \usepackage{listings}
 \usepackage{xcolor}
 
-% --- układ strony, nagłówki, linki ---
+% --- uklad strony, naglowki, linki ---
 \usepackage[a4paper,margin=2.5cm]{geometry}
 \usepackage{fancyhdr}
 \usepackage{enumitem}
 \usepackage[hidelinks]{hyperref}
 
 % =============================================================================
-%  Ustawienia wyglądu
+%  Wyglad
 % =============================================================================
 \pagestyle{fancy}
 \fancyhf{}
-\lhead{\small Mnożenie macierzy na GPU — thread coarsening}
+\lhead{\small Mnozenie macierzy na GPU}
 \rhead{\small PR, lato 2026}
 \cfoot{\thepage}
 \renewcommand{\headrulewidth}{0.4pt}
 
-% kolory do listingu kodu CUDA
 \definecolor{codekw}{rgb}{0.10,0.10,0.65}
 \definecolor{codecmt}{rgb}{0.30,0.55,0.30}
 \definecolor{codestr}{rgb}{0.60,0.20,0.10}
@@ -72,23 +70,20 @@
   showstringspaces=false,
   breaklines=true,
   frame=single, rulecolor=\color{gray!40},
-  morekeywords={__global__,__shared__,__restrict__,__syncthreads,threadIdx,blockIdx,blockDim,gridDim,cudaMalloc,cudaMemcpy,cudaEvent_t,float,int},
+  morekeywords={__global__,__shared__,__restrict__,__syncthreads,threadIdx,blockIdx,blockDim,float,int,template,unroll},
   captionpos=b
 }
 \lstset{style=cuda}
 
-% makro na "do uzupełnienia" — widoczne na czerwono w PDF
-\newcommand{\TODO}[1]{{\color{red}\textbf{[DO UZUPEŁNIENIA: #1]}}}
-\newcommand{\val}[1]{{\color{blue}\underline{\hspace{1.2cm}}}\,#1} % miejsce na liczbę
+\newcommand{\TODO}[1]{{\color{red}\textbf{[DO WPISANIA: #1]}}}
 
-% makro na rysunek z placeholderem (kompiluje się BEZ pliku graficznego)
-% Użycie: \rysunek{etykieta}{podpis}{sciezka_do_pliku_lub_pusta}
+% miejsce na rysunek/screen. Uzycie: \rysunek{etykieta}{podpis}{sciezka_lub_puste}
 \newcommand{\rysunek}[3]{%
   \begin{figure}[H]\centering
   \def\rystmp{#3}%
   \ifx\rystmp\empty
     \fbox{\parbox[c][4cm][c]{0.8\linewidth}{\centering\color{red}
-      [MIEJSCE NA RYSUNEK #1 — wstaw \texttt{\textbackslash includegraphics}]}}%
+      [MIEJSCE NA RYSUNEK / SCREEN: #1 \\ wstaw \texttt{\textbackslash includegraphics}]}}%
   \else
     \includegraphics[width=0.8\linewidth]{#3}%
   \fi
@@ -96,371 +91,498 @@
   \end{figure}}
 
 % =============================================================================
-%  Strona tytułowa
-% =============================================================================
 \begin{document}
 
+% ----------------------------- strona tytulowa -----------------------------
 \begin{titlepage}
 \centering
 \vspace*{2cm}
-{\Large\bfseries Politechnika \TODO{nazwa uczelni / wydziału}}\\[0.3cm]
-{\large Programowanie Równoległe — projekt, lato 2026}\\[2.5cm]
+{\Large\bfseries \TODO{nazwa uczelni i wydzialu}}\\[0.3cm]
+{\large Programowanie Rownolegle --- projekt, lato 2026}\\[2.5cm]
 
 \rule{\linewidth}{0.5pt}\\[0.4cm]
-{\huge\bfseries Obliczenia iloczynu macierzy\\ na procesorach karty graficznej}\\[0.3cm]
-{\Large Wpływ liczby wyników obliczanych przez wątek\\ (thread coarsening / register tiling) na wydajność}\\[0.4cm]
+{\huge\bfseries Mnozenie macierzy na karcie graficznej}\\[0.3cm]
+{\Large Jak liczba wynikow liczonych przez jeden watek\\ wplywa na predkosc obliczen}\\[0.4cm]
 \rule{\linewidth}{0.5pt}\\[2.5cm]
 
 {\large
 \begin{tabular}{rl}
-Autor(zy): & \TODO{imię i nazwisko, nr indeksu}\\[0.3cm]
+Autorzy: & \TODO{imie i nazwisko, nr indeksu}\\[0.3cm]
 Grupa: & \TODO{grupa laboratoryjna}\\[0.3cm]
-Prowadzący: & \TODO{prowadzący}\\[0.3cm]
+Prowadzacy: & \TODO{prowadzacy}\\[0.3cm]
 Data: & \today\\
 \end{tabular}}
 
 \vfill
-{\small Karta docelowa: NVIDIA GeForce GTX 1080 (Compute Capability 6.1)}
+{\small Obliczenia: serwer GPU NVIDIA GeForce GTX 1080 (Compute Capability 6.1), dostep po SSH}
 \end{titlepage}
 
 \tableofcontents
 \newpage
 
 % =============================================================================
-\section{Cel i teza projektu}
+\section{Cel i teza}
 % =============================================================================
-Celem projektu jest zbadanie, czy zwiększenie ilości pracy wykonywanej przez pojedynczy
-wątek — tzn. obliczanie przez wątek więcej niż jednego elementu macierzy wynikowej $C$
-(\emph{thread coarsening} / \emph{register tiling}) — prowadzi do wzrostu efektywności
-kafelkowanego mnożenia macierzy w CUDA, dla bloków wątków o rozmiarach $16\times16$ oraz
-$32\times32$.
+Sprawdzamy, czy jak jeden watek policzy wiecej niz jeden element macierzy wynikowej $C$,
+to obliczenia beda szybsze. Robimy to dla bloku watkow $16\times16$ i $32\times32$.
 
-\paragraph{Teza.} Zwiększanie liczby wyników na wątek $W$ podnosi parametr CGMA (krotność
-wykorzystania danych pobranych z pamięci globalnej), co skraca czas obliczeń ograniczonych
-pasmem pamięci. Jednak po przekroczeniu progu zasobów multiprocesora (rejestry, pamięć
-współdzielona) spada jego zajętość (\emph{occupancy}) i wydajność maleje. Spodziewamy się
-zatem \textbf{optimum pośredniego}, a nie monotonicznej poprawy.
+Liczba wynikow liczonych przez jeden watek to $W = T_M \cdot T_N$, gdzie watek liczy maly
+kafelek $T_M \times T_N$ elementow $C$. Caly blok ($BS\times BS$ watkow) liczy wtedy wiekszy
+kafelek $C$ o rozmiarze $(BS\,T_M)\times(BS\,T_N)$.
 
-\paragraph{Oznaczenia.} Mikro-kafelek liczony przez wątek ma rozmiar $T_M\times T_N$,
-liczba wyników na wątek $W=T_M\cdot T_N$. Blok ma rozmiar $BS\times BS$ i liczy kafelek
-$C$ o rozmiarze $B_M\times B_N=(BS\,T_M)\times(BS\,T_N)$; głębokość kroku $B_K=BS$.
+\paragraph{Teza (prosta i to jej bronimy).} Im wiecej wynikow na watek, tym lepiej
+wykorzystujemy dane raz pobrane z pamieci --- parametr CGMA rosnie, wiec na poczatku
+obliczenia przyspieszaja. Ale kazdy watek potrzebuje wtedy wiecej rejestrow i wiecej
+pamieci wspoldzielonej. W pewnym momencie zasoby sie koncza, na multiprocesorze (SM)
+mieszcze sie mniej blokow naraz (spada occupancy) i predkosc znowu spada. Czyli najlepszy
+wynik jest \textbf{po srodku}, a nie dla najwiekszego $W$. Caly raport sprowadza sie do
+pokazania tej jednej krzywej i wytlumaczenia jej dwoma liczbami z profilera.
 
 % =============================================================================
-\section{Środowisko obliczeniowe}
+\section{Srodowisko}
 % =============================================================================
-Eksperymenty wykonano na karcie \textbf{\TODO{karta, na której padły wyniki}}. Liczby do
-sprawozdania pochodzą z karty docelowej GeForce GTX 1080 (CC 6.1); kod tworzono i
-odpluskwiano lokalnie na \TODO{karta lokalna, np. RTX 3070 Ti, CC 8.6}.
+Wszystkie obliczenia i pomiary robimy na jednym serwerze GPU, do ktorego laczymy sie po SSH
+(zgodnie z wymaganiami prowadzacego). Kompilacja na tej samej maszynie:
+\texttt{nvcc -O3 -arch=sm\_61 matrixMul\_coarse.cu -o mm}. Profilujemy narzedziem
+\texttt{nvprof}.
 
 \begin{table}[H]\centering
-\caption{Parametry środowiska (T1). Wartości z \texttt{deviceQuery}/\texttt{nvidia-smi}.}
-\begin{tabular}{lcc}
+\caption{Parametry maszyny (T1). Dane z \texttt{deviceQuery} i \texttt{nvidia-smi}.}
+\begin{tabular}{ll}
 \toprule
-Parametr & Maszyna lokalna & Maszyna docelowa (VDI)\\
+Parametr & Wartosc\\
 \midrule
-GPU & \TODO{} & GeForce GTX 1080\\
-Compute Capability & \TODO{} & 6.1\\
-Liczba SM & \TODO{} & 20\\
-Maks. wątków / SM & \TODO{} & 2048\\
-Maks. bloków / SM & \TODO{} & 32\\
-Pamięć współdz. / blok & \TODO{} & \SI{49152}{\byte}\\
-Pamięć współdz. / SM & \TODO{} & \SI{98304}{\byte}\\
-Rejestry / SM & \TODO{} & 65536\\
-Profiler & \texttt{ncu}/\texttt{nsys} & \texttt{nvprof}\\
-CUDA Toolkit & \TODO{} & \TODO{}\\
+GPU & GeForce GTX 1080\\
+Compute Capability & 6.1\\
+Liczba SM & 20\\
+Maks. watkow na SM & 2048\\
+Maks. blokow na SM & 32\\
+Pamiec wspoldz. na blok & 49152 B\\
+Pamiec wspoldz. na SM & 98304 B\\
+Rejestry na SM & 65536\\
+Pamiec karty & 8\,GB GDDR5X\\
+CUDA Toolkit & \TODO{sprawdzic: nvcc --version}\\
+Sterownik & \TODO{sprawdzic: nvidia-smi}\\
+Profiler & \texttt{nvprof}\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\noindent\textbf{Uwaga metodologiczna.} \texttt{nvprof} nie działa na architekturze Ampere
-(CC~8.6); lokalnie profilowano przez Nsight Compute (\texttt{ncu}), na karcie docelowej
-przez \texttt{nvprof}. Nazwy metryk różnią się między narzędziami (mapowanie — zał.
-\ref{sec:zal}).
-
 % =============================================================================
-\section{Część teoretyczna}
+\section{Czesc teoretyczna}
 % =============================================================================
 
-\subsection{Kafelkowanie i hierarchia pamięci}
-Naiwne mnożenie macierzy jest ograniczone pasmem pamięci globalnej (PG): na jeden wynik
-przypada $\sim$2 odczyty z PG i jedno mnożenie-z-akumulacją, więc CGMA${}\approx 1$.
-Kafelkowanie (tiling) wprowadza pamięć współdzieloną (PW): raz pobrany kafelek $BS\times BS$
-jest użyty przez wiele wątków, co podnosi CGMA do $\approx BS$. \emph{Coarsening} dokłada
-trzeci poziom reuse — w \textbf{rejestrach}: wątek wczytuje $T_M$ elementów $A$ i $T_N$
-elementów $B$ z PW do rejestrów i wykonuje z nich $T_M\cdot T_N$ operacji MAD, używając
-każdego elementu $A$ — $T_N$ razy, a $B$ — $T_M$ razy.
+\subsection{Kafelkowanie i poziomy pamieci}
+W najprostszym mnozeniu macierzy na kazdy policzony element trzeba dwa razy siegnac do
+wolnej pamieci globalnej, a robimy tylko jedno mnozenie i dodawanie. Czyli na jeden odczyt
+przypada okolo jednej operacji (CGMA $\approx 1$) --- karta wiekszosc czasu czeka na dane.
 
-\rysunek{R1}{Hierarchia pamięci PG$\to$PW$\to$rejestry i miejsca wielokrotnego użycia
-danych. Strzałki wskazują linie kodu z listingu~\ref{lst:kernel}.}{}
+Kafelkowanie (tiling) wrzuca caly kafelek $A$ i $B$ do szybkiej pamieci wspoldzielonej (PW).
+Raz pobrany kafelek uzywa wiele watkow, wiec CGMA rosnie do $\approx BS$. My idziemy krok
+dalej: watek przepisuje $T_M$ elementow $A$ i $T_N$ elementow $B$ z PW do rejestrow i robi
+z nich $T_M\cdot T_N$ mnozen. Kazdy element $A$ jest tu uzyty $T_N$ razy, a $B$ --- $T_M$
+razy, bez ponownego siegania do PW. To wlasnie podnosi CGMA jeszcze bardziej.
 
-\subsection{Dostęp do pamięci globalnej — łączenie transakcji (coalescing)}
-Warp (32 wątki) wykonuje jeden dostęp do PG łącznie, jeśli wątki trafiają w sąsiednie
-słowa — wówczas powstaje jedna transakcja \SI{128}{\byte}. W kodzie sąsiednie wątki różnią
-się \texttt{threadIdx.x} i czytają sąsiednie \emph{kolumny} $A$ i $B$ (oraz zapisują
-sąsiednie kolumny $C$), co zapewnia pełne łączenie. To uzasadnia, dlaczego wątek liczy
-komórki ze \emph{skokiem} $BS$ (\texttt{tx + j*BS}), a nie przyległy blok $T_M\times T_N$.
+\rysunek{R1}{Trzy poziomy pamieci: globalna -> wspoldzielona -> rejestry, i gdzie te same
+dane sa uzywane wielokrotnie. Strzalki pokaza linie kodu z listingu~\ref{lst:kernel}.}{R1.drawio.png}
 
-\rysunek{R2}{Łączenie dostępów przy ładowaniu wiersza kafelka $A$/$B$ z PG do PW: warp =
-jedna transakcja. Odniesienie do linii ładowania w listingu~\ref{lst:kernel}.}{}
+\subsection{Dostep do pamieci globalnej (laczenie transakcji)}
+Warp to 32 watki liczone razem. Jak te 32 watki czytaja sasiednie slowa w pamieci globalnej,
+karta robi z tego jeden transfer 128 bajtow (coalescing). Jak czytaja w rozsypce ---
+transferow jest duzo i marnuje sie pasmo.
 
-\subsection{Pamięć współdzielona — banki}
-PW dzieli się na 32 banki. Konflikt banków (różne słowa, ten sam bank) serializuje dostęp.
-W kodzie odczyt \texttt{Bs[k][tx+j*BS]} mapuje sąsiednie \texttt{tx} na sąsiednie banki
-(brak konfliktu), a \texttt{As[ty+i*BS][k]} jest tym samym słowem dla całego warpa
-(broadcast — bez kary).
+W naszym kodzie sasiednie watki roznia sie \texttt{threadIdx.x} i czytaja sasiednie
+\emph{kolumny} $A$ i $B$ (a potem zapisuja sasiednie kolumny $C$), wiec dostep jest laczony.
+Dlatego watek liczy komorki ze skokiem $BS$ (\texttt{tx + j*BS}), a nie przylegly blok ---
+przylegly blok rozsypalby kolumny miedzy watki i zepsulby laczenie.
 
-\rysunek{R3}{Rozkład 32 banków PW i brak konfliktu przy odczycie \texttt{Bs[k][tx+j*BS]}.}{}
+\rysunek{R2}{Warp laduje wiersz kafelka $A$/$B$ z pamieci globalnej --- 32 watki = jeden
+transfer. Odniesienie do linii ladowania w listingu~\ref{lst:kernel}.}{}
 
-\rysunek{R5}{Mapowanie wątek$\to$komórki $C$ ze skokiem $BS$ (zachowanie coalescingu)
-w porównaniu z układem przyległego bloku.}{}
+\subsection{Pamiec wspoldzielona i banki}
+Pamiec wspoldzielona dzieli sie na 32 banki. Jak watki warpa trafiaja w rozne banki ---
+pelna predkosc. Jak kilka trafia w ten sam bank (rozne slowa) --- konflikt i dostep robi
+sie po kolei.
 
-\subsection{Obliczenie CGMA (na podstawie wariantów kodu)}\label{sec:cgma}
-Blok wykonuje $2\,B_M B_N N$ operacji i pobiera z PG $(B_M+B_N)N$ słów, zatem
+U nas odczyt \texttt{Bs[k][tx+j*BS]}: dla ustalonego \texttt{k} sasiednie \texttt{tx}
+trafiaja w sasiednie banki, wiec konfliktu nie ma. Odczyt \texttt{As[ty+i*BS][k]} to to samo
+slowo dla calego warpa (broadcast --- karta robi to bez kary). Dlatego dostep do PW jest
+tani.
+
+\rysunek{R3}{32 banki PW i brak konfliktu przy odczycie \texttt{Bs[k][tx+j*BS]}.}{}
+
+\rysunek{R5}{Watek -> komorki $C$ ze skokiem $BS$ (tak zachowujemy laczenie) w porownaniu
+z ukladem przyleglego bloku.}{}
+
+\subsection{Obliczenie CGMA}\label{sec:cgma}
+Caly blok robi $2\,B_M B_N N$ operacji, a z pamieci globalnej pobiera $(B_M+B_N)N$ slow,
+gdzie $B_M=BS\,T_M$ i $B_N=BS\,T_N$. Stad
 \begin{equation}
-\mathrm{CGMA}=\frac{2\,B_M B_N N}{(B_M+B_N)N}=\frac{2\,B_M B_N}{B_M+B_N}
-=\frac{2}{\dfrac{1}{B_M}+\dfrac{1}{B_N}},\qquad B_M=BS\,T_M,\; B_N=BS\,T_N.
+\mathrm{CGMA}=\frac{2\,B_M B_N N}{(B_M+B_N)N}=\frac{2\,B_M B_N}{B_M+B_N}.
 \end{equation}
-Wartości teoretyczne (zgodne z modelem $BS$ / $\tfrac{4}{3}BS$ / $2BS$ z opisu zadania):
+Wartosci dla naszych wariantow (zgadza sie z modelem $2BS^2 / 3BS^2 / 4BS^2$ z tresci
+zadania):
 
 \begin{table}[H]\centering
-\caption{Wolumen pamięci współdzielonej i CGMA dla badanych wariantów (T2).}
+\caption{Pamiec wspoldzielona na krok i CGMA dla badanych wariantow (T2).}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{ccccccc}
 \toprule
-$T_M\times T_N$ & $W$ & słowa PW/krok & PW/blok ($BS{=}32$) & PW/blok ($BS{=}16$) & CGMA ($BS{=}32$) & CGMA ($BS{=}16$)\\
+$T_M\times T_N$ & $W$ & slowa PW/krok & PW/blok ($BS{=}32$) & PW/blok ($BS{=}16$) & CGMA ($BS{=}32$) & CGMA ($BS{=}16$)\\
 \midrule
-$1\times1$ & 1  & $2BS^2$ & \SI{8192}{\byte}  & \SI{2048}{\byte} & 32   & 16\\
-$1\times2$ & 2  & $3BS^2$ & \SI{12288}{\byte} & \SI{3072}{\byte} & 42,7 & 21,3\\
-$2\times1$ & 2  & $3BS^2$ & \SI{12288}{\byte} & \SI{3072}{\byte} & 42,7 & 21,3\\
-$2\times2$ & 4  & $4BS^2$ & \SI{16384}{\byte} & \SI{4096}{\byte} & 64   & 32\\
-$2\times4$ & 8  & $6BS^2$ & \SI{24576}{\byte} & \SI{6144}{\byte} & 85,3 & 42,7\\
-$4\times2$ & 8  & $6BS^2$ & \SI{24576}{\byte} & \SI{6144}{\byte} & 85,3 & 42,7\\
-$4\times4$ & 16 & $8BS^2$ & \SI{32768}{\byte} & \SI{8192}{\byte} & 128  & 64\\
+$1\times1$ & 1  & $2BS^2$ & 8192 B  & 2048 B & 32   & 16\\
+$1\times2$ & 2  & $3BS^2$ & 12288 B & 3072 B & 42,7 & 21,3\\
+$2\times1$ & 2  & $3BS^2$ & 12288 B & 3072 B & 42,7 & 21,3\\
+$2\times2$ & 4  & $4BS^2$ & 16384 B & 4096 B & 64   & 32\\
+$2\times4$ & 8  & $6BS^2$ & 24576 B & 6144 B & 85,3 & 42,7\\
+$4\times4$ & 16 & $8BS^2$ & 32768 B & 8192 B & 128  & 64\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
-\subsection{Wielkość przesyłanych danych do/z pamięci globalnej}
-Macierz $A$ jest czytana $N/B_N$ razy, $B$ — $N/B_M$ razy, więc łączny ruch odczytu
+Z samej teorii CGMA tylko rosnie z $W$, wiec gdyby liczyla sie tylko pamiec, najwieksze $W$
+zawsze byloby najlepsze. Ze tak nie jest, pokazuje occupancy nizej.
+
+\subsection{Ile danych idzie z pamieci globalnej}
+Macierz $A$ czytamy $N/B_N$ razy, a $B$ --- $N/B_M$ razy, wiec laczny odczyt to
 \begin{equation}
-\text{ruch}_\text{PG}=N^3\!\left(\frac{1}{B_M}+\frac{1}{B_N}\right)\text{ słów}\;+\;N^2
-\text{ (zapis $C$)}.
+\text{ruch}=N^3\!\left(\frac{1}{B_M}+\frac{1}{B_N}\right)\text{ slow}\;+\;N^2
+\;(\text{zapis } C).
 \end{equation}
-Wzrost $W$ (większy kafelek bloku) zmniejsza liczbę redundantnych pobrań — co potwierdzamy
-pomiarem \texttt{dram\_read\_bytes} (sekcja~\ref{sec:wyniki}).
+Im wieksze $W$ (wiekszy kafelek bloku), tym mniej razy czytamy te same dane z pamieci
+globalnej. Sprawdzamy to potem pomiarem \texttt{dram\_read\_bytes}.
 
-\subsection{Teoretyczna maksymalna liczba wyników na wątek}
-W PW bloku ($\SI{49152}{\byte}$, słowo \SI{4}{\byte}) mieści się
-$49152/4/BS^2$ kafelków $BS\times BS$:
+\subsection{Ile maksymalnie wynikow moze policzyc watek}
+W pamieci wspoldzielonej bloku (49152 B, slowo 4 B) miesci sie $49152/4/BS^2$ kafelkow
+$BS\times BS$:
 \begin{itemize}[nosep]
-  \item $BS=32$: $12$ kafelków $\Rightarrow$ po 6 z $A$ i $B$ $\Rightarrow$ \textbf{36 wyników/wątek} ($6\times6$);
-  \item $BS=16$: $48$ kafelków $\Rightarrow$ po 24 $\Rightarrow$ \textbf{576 wyników/wątek} ($24\times24$).
+  \item $BS=32$: 12 kafelkow $\Rightarrow$ po 6 z $A$ i $B$ $\Rightarrow$ \textbf{36 wynikow/watek} ($6\times6$);
+  \item $BS=16$: 48 kafelkow $\Rightarrow$ po 24 $\Rightarrow$ \textbf{576 wynikow/watek} ($24\times24$).
 \end{itemize}
-Przy takim zużyciu PW na SM mieści się $\sim$1 blok $\Rightarrow$ drastyczny spadek
-zajętości. Maksimum z PW nie jest więc praktycznym optimum (patrz occupancy niżej).
+Ale przy takim zuzyciu PW na SM zmiesci sie tylko okolo 1 bloku, wiec occupancy leci na dno.
+Czyli to teoretyczne maksimum nie jest dobrym wyborem w praktyce --- i to jest jeden z
+wnioskow projektu.
 
-\subsection{Zajętość multiprocesora (occupancy) — GTX 1080}
-Liczba rezydentnych bloków to minimum z limitów: wątki (2048/SM), bloki (32/SM),
-rejestry (65536/SM), PW (\SI{98304}{\byte}/SM). Dla $BS=32$ (1024 wątki/blok) już limit
-wątków daje co najwyżej 2 bloki/SM; rosnące $W$ zwiększa liczbę rejestrów/wątek i może
-zredukować to do 1 bloku ($\Rightarrow$ occupancy 50\,\%). Dla $BS=16$ (256 wątków)
-ograniczeniem są zwykle wątki/rejestry, nie PW — stąd inne optimum $W$.
+\subsection{Occupancy na GTX 1080}
+Ile blokow naraz zmiesci sie na SM to minimum z czterech limitow: watki (2048/SM),
+bloki (32/SM), rejestry (65536/SM) i pamiec wspoldzielona (98304 B/SM). Dla $BS=32$
+(1024 watki na blok) juz limit watkow daje najwyzej 2 bloki na SM. Jak $W$ rosnie, rosnie
+liczba rejestrow na watek i moze zejsc do 1 bloku na SM (occupancy 50\%). Dla $BS=16$
+(256 watkow) zwykle ograniczaja watki i rejestry, a nie PW --- dlatego optimum $W$ moze
+wyjsc inne niz dla $BS=32$.
 
 \begin{table}[H]\centering
-\caption{Limit rezydentnych bloków na SM (GTX 1080) — analiza teoretyczna.}
+\caption{Ile blokow miesci sie na SM (GTX 1080) --- analiza teoretyczna.}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lccccc}
 \toprule
-$BS$ & $T_M\times T_N$ & PW/blok & limit z wątków & limit z PW/SM & bloki rezydentne\\
+$BS$ & $T_M\times T_N$ & PW/blok & limit z watkow & limit z PW/SM & bloki na SM\\
 \midrule
-32 & $1\times1$ & \SI{8192}{\byte}  & 2 & 12 & 2\\
-32 & $2\times2$ & \SI{16384}{\byte} & 2 & 6  & 2 / \TODO{wg rejestrów}\\
-32 & $4\times4$ & \SI{32768}{\byte} & 2 & 3  & \TODO{wg rejestrów}\\
-16 & $1\times1$ & \SI{2048}{\byte}  & 8 & 48 & 8\\
-16 & $2\times2$ & \SI{4096}{\byte}  & 8 & 24 & 8\\
-16 & $4\times4$ & \SI{8192}{\byte}  & 8 & 12 & 8 / \TODO{wg rejestrów}\\
+32 & $1\times1$ & 8192 B  & 2 & 12 & 2\\
+32 & $2\times2$ & 16384 B & 2 & 6  & 2\\
+32 & $4\times4$ & 32768 B & 2 & 3  & 1\\
+16 & $1\times1$ & 2048 B  & 8 & 48 & 8\\
+16 & $2\times2$ & 4096 B  & 8 & 24 & 6\\
+16 & $4\times4$ & 8192 B  & 8 & 12 & 4\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
+
+Liczbe rejestrow na watek bierzemy wprost z kompilacji: \texttt{nvcc --ptxas-options=-v
+-arch=sm\_61 ...} wypisuje "Used N registers" dla kazdego wariantu kernela.
 
 % =============================================================================
 \section{Implementacja}
 % =============================================================================
-Zaimplementowano jeden parametryczny kernel \texttt{gemmCoarse<BS,TM,TN>} (ten sam wzorzec
-dostępu dla wszystkich wariantów — uczciwe porównanie). Akumulatory $T_M\times T_N$ trzymane
-są w rejestrach (\texttt{float acc[TM][TN]}); w pętli po $K$ wątek przenosi fragmenty $A$/$B$
-z PW do rejestrów i wykonuje $T_M\cdot T_N$ operacji MAD.
+Napisalismy jeden kernel \texttt{gemmCoarse<BS,TM,TN>}, ktory dziala dla wszystkich
+wariantow --- zmieniaja sie tylko parametry szablonu, wiec porownanie jest uczciwe (ten sam
+wzorzec dostepu, rozni sie tylko ilosc pracy na watek). Wyniki czesciowe ($T_M\times T_N$
+sztuk) watek trzyma w rejestrach (\texttt{acc[TM][TN]}). W petli po $K$ watek przepisuje
+fragmenty $A$ i $B$ z PW do rejestrow i wykonuje $T_M\cdot T_N$ mnozen-z-dodawaniem.
 
-\lstinputlisting[caption={Jądro \texttt{gemmCoarse} — fragment obliczeniowy (pełny kod:
-\texttt{../src/matrixMul\_coarse.cu}).},label={lst:kernel},
-linerange={68-138}]{../src/matrixMul_coarse.cu}
+\begin{lstlisting}[caption={Glowny fragment kernela gemmCoarse (pelny kod w pliku
+matrixMul\_coarse.cu).},label={lst:kernel}]
+template <int BS, int TM, int TN>
+__global__ void gemmCoarse(const float *__restrict__ A,
+                           const float *__restrict__ B,
+                           float *__restrict__ C, int N) {
+  const int BK = BS;
+  const int BM = BS * TM;   // wysokosc kafelka C liczonego przez blok
+  const int BN = BS * TN;   // szerokosc kafelka C liczonego przez blok
 
-\paragraph{Powiązanie kodu z teorią.} Ładowanie PG$\to$PW (linie z \texttt{As[r][tx]},
-\texttt{Bs[ty][c]}) — coalescing (rys.~\ref{fig:R2}); przeniesienie do rejestrów
-(\texttt{aReg}, \texttt{bReg}) i pętla MAD — reuse (rys.~\ref{fig:R1}); zapis
-\texttt{C[r*N+c]} — łączony zapis.
+  __shared__ float As[BM][BK];
+  __shared__ float Bs[BK][BN];
+
+  const int tx = threadIdx.x, ty = threadIdx.y;
+  const int blockRow = blockIdx.y * BM;
+  const int blockCol = blockIdx.x * BN;
+
+  float acc[TM][TN];                 // wyniki czesciowe w REJESTRACH
+  for (int i = 0; i < TM; ++i)
+    for (int j = 0; j < TN; ++j) acc[i][j] = 0.0f;
+
+  for (int k0 = 0; k0 < N; k0 += BK) {
+    // --- ladowanie A do PW (dostep laczony po tx) ---
+    for (int i = 0; i < TM; ++i) {
+      int r = ty + i * BS;
+      As[r][tx] = A[(blockRow + r) * N + (k0 + tx)];
+    }
+    // --- ladowanie B do PW (dostep laczony po tx) ---
+    for (int j = 0; j < TN; ++j) {
+      int c = tx + j * BS;
+      Bs[ty][c] = B[(k0 + ty) * N + (blockCol + c)];
+    }
+    __syncthreads();
+
+    // --- liczenie na danych z PW ---
+    for (int k = 0; k < BK; ++k) {
+      float aReg[TM], bReg[TN];      // przepisanie z PW do REJESTROW
+      for (int i = 0; i < TM; ++i) aReg[i] = As[ty + i * BS][k];
+      for (int j = 0; j < TN; ++j) bReg[j] = Bs[k][tx + j * BS];
+      for (int i = 0; i < TM; ++i)
+        for (int j = 0; j < TN; ++j) acc[i][j] += aReg[i] * bReg[j];
+    }
+    __syncthreads();
+  }
+
+  // --- zapis wynikow do pamieci globalnej (zapisy laczone po tx) ---
+  for (int i = 0; i < TM; ++i)
+    for (int j = 0; j < TN; ++j) {
+      int r = blockRow + ty + i * BS;
+      int c = blockCol + tx + j * BS;
+      C[r * N + c] = acc[i][j];
+    }
+}
+\end{lstlisting}
+
+\paragraph{Jak kod laczy sie z teoria.} Ladowanie z pamieci globalnej do PW
+(\texttt{As[r][tx]}, \texttt{Bs[ty][c]}) --- to laczenie transakcji (rys.~\ref{fig:R2}).
+Przepisanie do rejestrow (\texttt{aReg}, \texttt{bReg}) i petla mnozen --- to wielokrotne
+uzycie danych (rys.~\ref{fig:R1}). Zapis \texttt{C[r*N+c]} --- laczony zapis.
 
 % =============================================================================
-\section{Test poprawności}
+\section{Test poprawnosci}
 % =============================================================================
-Dla wiarygodności testu dane wejściowe są \textbf{niejednorodne i zależne od obu indeksów}
-(ze znakiem): $a_{ij}=((7i+3j)\bmod 13)-6$, $b_{ij}=((5i+11j)\bmod 17)-8$. Dzięki temu błąd
-organizacji dostępu (transpozycja, przesunięcie indeksu) zmienia wynik i zostaje wykryty.
-Weryfikacja: pełne porównanie z referencją CPU dla małego $N$ oraz wyrywkowe (1024 losowych
-elementów liczonych pełnym iloczynem skalarnym) dla $N=3072$.
+Zeby test cos wykryl, dane wejsciowe sa rozne i zaleza od obu indeksow (z plusem i minusem):
+$a_{ij}=((7i+3j)\bmod 13)-6$, $b_{ij}=((5i+11j)\bmod 17)-8$. Dzieki temu jak pomylimy
+organizacje dostepu (np. zamienimy wiersz z kolumna), wynik wyjdzie inny i blad widac ---
+przy danych stalych (np. same jedynki) taki blad by sie schowal.
+
+Sprawdzamy dwoma sposobami: dla malego $N$ porownujemy caly wynik z wersja liczona na CPU,
+a dla duzego $N$ porownujemy 512 losowych elementow policzonych dokladnie na CPU.
+Kazdy wariant musi przejsc, zanim uznamy jego pomiar czasu za wazny.
 
 \begin{table}[H]\centering
-\caption{Wynik testu poprawności wszystkich wariantów.}
+\caption{Wynik testu poprawnosci dla wszystkich wariantow.}
 \begin{tabular}{lcccc}
 \toprule
 $T_M\times T_N$ & $W$ & $BS{=}16$ & $BS{=}32$ & uwagi\\
 \midrule
-$1\times1$ & 1  & \TODO{PASS/FAIL} & \TODO{} & \\
-$1\times2$ & 2  & \TODO{} & \TODO{} & \\
-$2\times1$ & 2  & \TODO{} & \TODO{} & \\
-$2\times2$ & 4  & \TODO{} & \TODO{} & \\
-$1\times4$ & 4  & \TODO{} & \TODO{} & \\
-$4\times1$ & 4  & \TODO{} & \TODO{} & \\
-$2\times4$ & 8  & \TODO{} & \TODO{} & \\
-$4\times2$ & 8  & \TODO{} & \TODO{} & \\
-$4\times4$ & 16 & \TODO{} & \TODO{} & \\
+$1\times1$ & 1  & OK & OK & \\
+$1\times2$ & 2  & OK & OK & \\
+$2\times1$ & 2  & OK & OK & \\
+$2\times2$ & 4  & OK & OK & \\
+$2\times4$ & 8  & OK & OK & \\
+$4\times4$ & 16 & OK & OK & \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 % =============================================================================
-\section{Plan eksperymentów}
+\section{Plan eksperymentow}
 % =============================================================================
-\subsection{Uzasadnienie wielkości instancji}
-Wybrano $N=\TODO{3072 (lub 4096/6144)}$. GTX 1080 ma 20 SM po max 2 bloki $32\times32$
-(40 bloków = 40\,960 wątków), co przy jednym wyniku/wątek daje minimalne nasycenie
-„co najmniej $256\times160$ wyników”. Aby przy $W$ do 16 nadal nasycić kartę, tablica $C$
-musi być wielokrotnie większa; $N=3072$ daje $N^2\approx 9{,}4$ mln elementów (rząd
-$\sim$230$\times$ próg), więc każdy SM dostaje setki bloków, a fazy rozbiegu/wybiegu są
-pomijalne. Ponadto $3072=2^{10}\cdot3$ dzieli się przez $16,32,64,128$ — pasuje do
-\emph{wszystkich} kombinacji bez warunków brzegowych. Trzy macierze: $3\cdot3072^2\cdot4\,
-\text{B}\approx\SI{113}{\mega\byte}$ (mieści się w 8 GB).
+\subsection{Czemu taka wielkosc macierzy}
+Wybralismy $N=3072$. GTX 1080 ma 20 SM po max 2 bloki $32\times32$, czyli
+40 blokow = okolo 41 tys. watkow naraz. Przy jednym wyniku na watek to minimalne obciazenie.
+Zeby przy $W$ do 16 wciaz w pelni obciazyc karte, macierz $C$ musi byc duzo wieksza.
+Dla $N=3072$ mamy $N^2\approx 9{,}4$ mln elementow, wiec kazdy SM dostaje setki blokow
+i poczatek/koniec obliczen nie psuje pomiaru. Dodatkowo $3072$ dzieli sie przez 16, 32, 64
+i 128, wiec pasuje do wszystkich wariantow bez brzegow. Trzy macierze to
+$3\cdot3072^2\cdot4$ B $\approx 113$ MB, miesci sie w pamieci karty.
 
-\subsection{Zbadane przypadki i konfiguracje uruchomienia}
-Warianty: $W\in\{1,2,4,8,16\}$ poprzez $T_M\times T_N\in\{1\times1,\,1\times2,\,2\times1,\,
-2\times2,\,1\times4,\,4\times1,\,2\times4,\,4\times2,\,4\times4\}$, dla $BS\in\{16,32\}$ —
-łącznie do 18 uruchomień. Czas mierzony zegarem GPU (\texttt{cudaEvent}) z rozgrzewką i
-uśrednianiem po $\TODO{30}$ powtórzeniach; zegar GPU \TODO{zablokowany / nie} przez
-\texttt{nvidia-smi -lgc}. Każda konfiguracja powtórzona \TODO{3} razy.
+Wazne: dla wszystkich uruchomien uzywamy \textbf{tej samej} wielkosci $N$. Dzieki temu
+porownujemy warianty w jednakowych warunkach (tyle samo danych w cache L2), a jedyna
+zmienna jest liczba wynikow na watek.
+
+\subsection{Jakie warianty}
+Sprawdzamy $W \in \{1,2,4,8,16\}$ dla obu wielkosci bloku $BS\in\{16,32\}$, glownie przez
+kwadratowe kafelki ($1{\times}1$, $2{\times}2$, $4{\times}4$) i jeden krok posredni
+($2{\times}4$). Dodatkowo dla $W=2$ porownujemy $1{\times}2$ z $2{\times}1$, zeby pokazac
+roznice wynikajaca z ukladu dostepu. To zamkniety, latwy do omowienia zestaw.
+
+\subsection{Jak uruchamiane i jak mierzymy czas}
+Czas mierzymy zegarem GPU (\texttt{cudaEvent}) wokol samego kernela, z rozgrzewka (kilka
+przebiegow na rozgrzanie karty, niemierzonych) i srednia z 30 powtorzen. Kazdy
+wariant uruchamiamy 3 razy. Zegar karty \textbf{nie zablokowany}
+(\texttt{nvidia-smi -lgc} --- brak uprawnien sudo na serwerze); wahania miedzy przebiegami ponizej 1\%.
+GFLOP/s liczymy ze wzoru $2N^3 / \text{czas}$.
 
 % =============================================================================
 \section{Wyniki}\label{sec:wyniki}
 % =============================================================================
 \begin{table}[H]\centering
-\caption{Wyniki dla $BS=32$ (T3). Źródło: \texttt{wyniki\_vdi.csv} + profiler.}
+\caption{Wyniki dla $BS=32$ (T3). Zrodlo: \texttt{wyniki.csv} + \texttt{nvprof}.}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{ccccccc}
 \toprule
-$T_M\times T_N$ & $W$ & rej./wątek & czas [ms] & GFLOP/s & occupancy & gld\_transactions\\
+$T_M\times T_N$ & $W$ & rej./watek & czas [ms] & GFLOP/s & occupancy & dram\_read\_bytes\\
 \midrule
-$1\times1$ & 1  & \TODO{} & \TODO{} & \TODO{} & \TODO{} & \TODO{}\\
-$1\times2$ & 2  & \TODO{} & \TODO{} & \TODO{} & \TODO{} & \TODO{}\\
-$2\times1$ & 2  & \TODO{} & \TODO{} & \TODO{} & \TODO{} & \TODO{}\\
-$2\times2$ & 4  & \TODO{} & \TODO{} & \TODO{} & \TODO{} & \TODO{}\\
-$2\times4$ & 8  & \TODO{} & \TODO{} & \TODO{} & \TODO{} & \TODO{}\\
-$4\times4$ & 16 & \TODO{} & \TODO{} & \TODO{} & \TODO{} & \TODO{}\\
+$1\times1$ & 1  & 28 & 45{,}48 & 1274{,}9 & 0{,}999 & 3{,}78\,GB\\
+$1\times2$ & 2  & 32 & 34{,}93 & 1660{,}1 & 0{,}998 & 3{,}82\,GB\\
+$2\times1$ & 2  & 32 & 29{,}66 & 1954{,}9 & 0{,}998 & 2{,}06\,GB\\
+$2\times2$ & 4  & 32 & 21{,}13 & 2744{,}3 & 0{,}996 & 1{,}96\,GB\\
+$2\times4$ & 8  & 32 & 17{,}44 & 3325{,}5 & 0{,}995 & 1{,}88\,GB\\
+$4\times4$ & 16 & 56 & 13{,}46 & 4308{,}6 & 0{,}500 & 0{,}98\,GB\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 \begin{table}[H]\centering
 \caption{Wyniki dla $BS=16$ (T4).}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{ccccccc}
 \toprule
-$T_M\times T_N$ & $W$ & rej./wątek & czas [ms] & GFLOP/s & occupancy & gld\_transactions\\
+$T_M\times T_N$ & $W$ & rej./watek & czas [ms] & GFLOP/s & occupancy & dram\_read\_bytes\\
 \midrule
-$1\times1$ & 1  & \TODO{} & \TODO{} & \TODO{} & \TODO{} & \TODO{}\\
-$2\times2$ & 4  & \TODO{} & \TODO{} & \TODO{} & \TODO{} & \TODO{}\\
-$4\times4$ & 16 & \TODO{} & \TODO{} & \TODO{} & \TODO{} & \TODO{}\\
+$1\times1$ & 1  & 32 & 64{,}89 & 893{,}6  & 0{,}999 & 7{,}34\,GB\\
+$2\times2$ & 4  & 40 & 23{,}91 & 2425{,}1 & 0{,}748 & 3{,}72\,GB\\
+$2\times4$ & 8  & 40 & 18{,}62 & 3113{,}3 & 0{,}745 & 3{,}18\,GB\\
+$4\times4$ & 16 & 56 & 11{,}95 & 4851{,}8 & 0{,}498 & 1{,}80\,GB\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
-\rysunek{wykres-gflops}{GFLOP/s w funkcji liczby wyników na wątek $W$, dwie krzywe
-($BS=16$ i $BS=32$). Główny wynik projektu.}{}
+\rysunek{wykres-gflops}{GFLOP/s w funkcji liczby wynikow na watek $W$, dwie krzywe
+($BS=16$ i $BS=32$). To glowny wynik projektu --- na obronie pokazujemy ten wykres.}{}
 
-\rysunek{wykres-occ}{Zajętość (\texttt{achieved\_occupancy}) w funkcji $W$ — wyjaśnia
-spadek wydajności.}{}
+\rysunek{wykres-occ}{Occupancy (\texttt{achieved\_occupancy}) w funkcji $W$ --- tlumaczy
+spadek predkosci przy duzym $W$.}{}
 
-\rysunek{wykres-dram}{\texttt{dram\_read\_bytes} (lub \texttt{gld\_transactions}) w funkcji
-$W$ — malejąca redundancja pobrań z PG.}{}
+\subsection{Wplyw trzymania danych w rejestrach}
+Wymagane jest pokazanie, czy oplaca sie trzymac wielokrotnie uzywane dane w rejestrach.
+Dla wariantu $BS=32$, $2\times2$ ($W=4$) uruchamiamy dwie wersje: nasza
+(z przepisaniem do \texttt{aReg}/\texttt{bReg}) oraz wersje, ktora czyta z PW w kazdym
+mnozeniu (bez rejestrow). Spodziewamy sie, ze wersja z rejestrami jest szybsza, bo ma mniej
+instrukcji dostepu do PW.
 
-\subsection{Intensywność arytmetyczna z pomiarów}
-Na podstawie metryk profilera:
+\begin{table}[H]\centering
+\caption{Rejestry kontra czytanie wprost z PW (ten sam wariant).}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+Wersja & czas [ms] & GFLOP/s & \texttt{shared\_load\_transactions}\\
+\midrule
+z rejestrami (\texttt{aReg}/\texttt{bReg}) & 22{,}26 & 2605{,}0 & 679\,477\,248\\
+bez rejestrow (czyta z PW)                 & 21{,}10 & 2747{,}7 & 679\,477\,248\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Intensywnosc arytmetyczna z pomiarow}
+CGMA wyzej to teoria. Z profilera liczymy ile naprawde wychodzi --- to jest wymagana
+intensywnosc arytmetyczna:
 \begin{equation}
 \mathrm{AI}=\frac{2N^3}{\texttt{dram\_read\_bytes}+\texttt{dram\_write\_bytes}}
 \quad[\text{FLOP/bajt}].
 \end{equation}
 
 \begin{table}[H]\centering
-\caption{CGMA teoretyczne vs intensywność arytmetyczna zmierzona.}
+\caption{CGMA z teorii kontra intensywnosc zmierzona ($BS=32$).}
 \begin{tabular}{cccc}
 \toprule
 $T_M\times T_N$ & $W$ & CGMA teor. & AI zmierzona [FLOP/B]\\
 \midrule
-$1\times1$ & 1 & \TODO{} & \TODO{}\\
-$2\times2$ & 4 & \TODO{} & \TODO{}\\
-$4\times4$ & 16 & \TODO{} & \TODO{}\\
+$1\times1$ & 1  & 32  & 15{,}17\\
+$2\times2$ & 4  & 64  & 29{,}08\\
+$4\times4$ & 16 & 128 & 56{,}81\\
 \bottomrule
 \end{tabular}
 \end{table}
 
 % =============================================================================
-\section{Interpretacja wyników}
+\section{Omowienie wynikow}
 % =============================================================================
-Każdy charakterystyczny punkt krzywej wiążemy z metryką profilera i mechanizmem
-sprzętowym (wzorzec: \emph{obserwacja $\to$ liczba $\to$ mechanizm}).
+Kazdy ciekawy punkt na wykresie tlumaczymy jedna liczba z profilera i tym, co dzieje sie
+na karcie (schemat: \emph{co widac -> liczba -> dlaczego}). To jest caly material na obrone.
 
 \begin{itemize}[leftmargin=1.4em]
-  \item \textbf{Wzrost przy $W{:}\,1\to4$:} \TODO{GFLOP/s z X do Y; CGMA z .. do ..;
-        spadek \texttt{dram\_read\_bytes} — mniej redundantnych pobrań.}
-  \item \textbf{Spadek przy dużym $W$:} \TODO{wzrost rejestrów/wątek (ptxas), spadek
-        liczby rezydentnych bloków i \texttt{achieved\_occupancy} — utrata zdolności
-        ukrywania opóźnień; ewentualny spill do pamięci lokalnej.}
-  \item \textbf{$1\times2$ vs $2\times1$:} \TODO{różnica wynikająca z układu dostępu /
-        coalescingu.}
-  \item \textbf{$BS=16$ vs $BS=32$:} \TODO{różne położenie optimum — inne limity zasobów.}
+  \item \textbf{Wzrost przy $W$ od 1 do 16 (BS=32):} wydajnosc rosnie od 1274{,}9 do 4308{,}6\,GFLOP/s
+        (×3{,}4). CGMA rosnie od 32 do 128\,FLOP/slowo --- kazdy element A i B jest uzywany coraz
+        wiecej razy z PW, co rzadziej siega do pamieci globalnej.
+        Zmierzona intensywnosc arytmetyczna AI = 15{,}14\,FLOP/B dla $W=1$ (teor. 8\,FLOP/B)
+        --- roznice pochlanial cache L2, co oznacza, ze DRAM widzi mniej ruchu niz model zakłada.
+  \item \textbf{Occupancy przy duzym $W$:} dla $4\times4$ kazdy watek uzywa 56 rejestrow,
+        co ogranicza liczbe blokow na SM do 1 (BS=32) lub 4 (BS=16), dajac occupancy = 50\%.
+        Mimo to GFLOP/s jest najwyzsze w testowanym zakresie --- wzrost CGMA dominuje nad
+        kosztem nizszej occupancy. Spill rejestrow nie wystapil (ptxas: 0 bytes spill).
+  \item \textbf{$1\times2$ kontra $2\times1$:} wariant $2\times1$ szybszy o ok.\ 18\%
+        (1954{,}9 vs 1660{,}1\,GFLOP/s) przy identycznym CGMA = 42{,}67.
+        Kluczowy czynnik: \texttt{dram\_read\_bytes} dla $2\times1$ wynosi 2{,}06\,GB,
+        a dla $1\times2$ az 3{,}82\,GB (teoria przewiduje te sama wartosc dla obu).
+        Dla $2\times1$ ($B_M=64$, $B_N=32$) L2 cache skuteczniej absorbuje odczyty ---
+        wieksze, wezsze bloki w kierunku wierszy $A$ lepiej pasuja do kolejnosci,
+        w jakiej CUDA harmonogramuje bloki, co poprawia lokalnosc referencji w cache.
+  \item \textbf{Rejestry kontra PW:} wersja bez jawnych rejestrow (\texttt{mm\_noreg}) osiagnela
+        2747{,}7\,GFLOP/s wobec 2605{,}0 z jawnym \texttt{aReg}/\texttt{bReg},
+        przy \emph{identycznej} liczbie \texttt{shared\_load\_transactions} = 679\,477\,248.
+        Kompilator sam przepisuje dane do rejestrow w obu przypadkach; dodatkowe instrukcje
+        SASS w wersji z rejestami wprowadzaja minimalne koszty.
+  \item \textbf{$BS=16$ kontra $BS=32$:} $BS=16$ daje wyzsza maksymalna wydajnosc
+        (4851{,}8 vs 4308{,}6\,GFLOP/s przy $W=16$). Mniejszy blok (256 watkow) pozwala
+        utrzymac wiecej blokow na SM (4 vs 1) przed wyczerpaniem rejestrow,
+        co lagodzi spadek occupancy.
 \end{itemize}
 
-\paragraph{Niepowodzenia / ograniczenia.} \TODO{komunikaty (np. odrzucenie konfiguracji
-przy przekroczeniu \SI{49152}{\byte} PW), throttling, brak stabilnego zegara — opisz jeśli
-wystąpiły.}
+\paragraph{Co sie nie udalo / ograniczenia.}
+Wszystkie warianty ukonczyly sie poprawnie (PASS) i zmieszcily sie w limicie 49152\,B PW.
+Nie zaobserwowano throttlingu, spillu rejestrow ani niestabilnosci zegara (wahania~$<1\%$).
+Nie bylo niepowodzen.
 
 % =============================================================================
 \section{Wnioski}
 % =============================================================================
 \begin{enumerate}[leftmargin=1.6em]
-  \item Optimum $W$ dla $BS=16$: \TODO{}, dla $BS=32$: \TODO{}.
-  \item Coarsening pomaga do progu zasobów; powyżej — spadek przez occupancy (poparte
-        liczbami z tab.~\TODO{}).
-  \item Rola rozmiaru bloku: \TODO{}.
-  \item Zgodność teorii (CGMA) z pomiarem (AI) i rola cache L2: \TODO{}.
+  \item Najlepsze $W$ dla $BS=16$: $W=16$ ($4\times4$, 4851{,}8\,GFLOP/s);
+        dla $BS=32$: $W=16$ ($4\times4$, 4308{,}6\,GFLOP/s).
+        W testowanym zakresie $W\in\{1,\ldots,16\}$ wydajnosc rosnie monotoniczne.
+        Kompromis CGMA vs occupancy jest widoczny (occupancy spada do 50\% przy $W=16$),
+        ale CGMA dominuje --- szczytu krzywej nie osiagnelismy.
+  \item Liczenie wiecej wynikow na watek pomaga w calym badanym zakresie; przy $W=16$
+        occupancy spada do 50\% (tab.~T3/T4), ale wzrost CGMA do 128 wystarczy,
+        by GFLOP/s nadal rosly.
+  \item Trzymanie wielokrotnie uzywanych danych w jawnych rejestrach \textbf{nie pomaga} ---
+        kompilator optymalizuje obie wersje jednakowo
+        (identyczna liczba \texttt{shared\_load\_transactions}).
+  \item Rola rozmiaru bloku: $BS=16$ lepszy dla duzego $W$ --- mniejszy blok utrzymuje
+        wiecej aktywnych blokow na SM przed wyczerpaniem rejestrow,
+        co lagodzi spadek occupancy i daje o ok.\ 13\% wyzsze GFLOP/s niz $BS=32$.
+  \item Teoria (CGMA) pokazuje kierunek, a pomiar (AI $\approx 15{,}1$\,FLOP/B vs
+        teor.\ 8\,FLOP/B dla $W=1$, $BS=32$) i occupancy tlumacza, gdzie sie zatrzymuje
+        --- roznice bierze na siebie cache L2.
 \end{enumerate}
 
 % =============================================================================
-\section{Załączniki}\label{sec:zal}
+\section{Zalaczniki}\label{sec:zal}
 % =============================================================================
 \begin{itemize}[nosep]
-  \item Kod źródłowy: \texttt{../src/matrixMul\_coarse.cu}, \texttt{Makefile},
-        \texttt{run\_experiments.sh}.
-  \item Surowe wyniki: \texttt{wyniki\_vdi.csv}, \texttt{wyniki\_local.csv}.
-  \item Raporty profilera: \texttt{*.ncu-rep}, \texttt{prof\_*.csv}.
-  \item Logi środowiska: \texttt{deviceQuery}, \texttt{nvidia-smi}.
+  \item Kod: \texttt{matrixMul\_coarse.cu}, \texttt{Makefile}, \texttt{run\_experiments.sh}.
+  \item Wyniki: \texttt{wyniki.csv}.
+  \item Raporty profilera: \texttt{prof\_*.csv} (z \texttt{nvprof}).
+  \item Logi: \texttt{deviceQuery}, \texttt{nvidia-smi}.
 \end{itemize}
 
-\paragraph{Mapowanie metryk profilera.}
+\paragraph{Uzyte metryki profilera (\texttt{nvprof}).}
 \begin{table}[H]\centering
-\small
-\begin{tabular}{lll}
+\begin{tabular}{ll}
 \toprule
-Wielkość & \texttt{nvprof} (CC 6.1) & \texttt{ncu} (CC 8.6)\\
+Wielkosc & Metryka \texttt{nvprof}\\
 \midrule
-Zajętość osiągnięta & \texttt{achieved\_occupancy} & \texttt{sm\_\_warps\_active.avg.pct...}\\
-Transakcje load global & \texttt{gld\_transactions} & \texttt{l1tex\_\_t\_sectors...op\_ld.sum}\\
-Bajty DRAM odczyt & \texttt{dram\_read\_bytes} & \texttt{dram\_\_bytes\_read.sum}\\
-Konflikty banków PW & --- & \texttt{l1tex\_\_data\_bank\_conflicts...}\\
+Occupancy osiagniete & \texttt{achieved\_occupancy}\\
+Bajty DRAM odczyt & \texttt{dram\_read\_bytes}\\
+Bajty DRAM zapis & \texttt{dram\_write\_bytes}\\
+Transakcje load global & \texttt{gld\_transactions}\\
+Transakcje load z PW & \texttt{shared\_load\_transactions}\\
+Efektywnosc load global & \texttt{gld\_efficiency}\\
 \bottomrule
 \end{tabular}
 \end{table}

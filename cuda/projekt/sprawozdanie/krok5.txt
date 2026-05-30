@@ -1,0 +1,126 @@
+prof 32 1 1; prof 32 1 2; prof 32 2 1; prof 32 2 2; prof 32 2 4; prof 32 4 4
+Karta: NVIDIA GeForce GTX 1080 (CC 6.1), SM=20, shared/blok=49152 B
+N=3072  BS=32  TM=1  TN=1  W=1  shared/blok=8192 B  iters=1
+Czas/uruchomienie : 1119.4189 ms
+Wydajnosc         : 51.80 GFLOP/s
+Efekt. pasmo (mdl): 6.51 GB/s
+CGMA teoret.      : 32.00 FLOP/slowo globalne
+Poprawnosc        : PASS (0 bledow)
+Karta: NVIDIA GeForce GTX 1080 (CC 6.1), SM=20, shared/blok=49152 B
+N=3072  BS=32  TM=1  TN=2  W=2  shared/blok=12288 B  iters=1
+Czas/uruchomienie : 831.2068 ms
+Wydajnosc         : 69.76 GFLOP/s
+Efekt. pasmo (mdl): 6.59 GB/s
+CGMA teoret.      : 42.67 FLOP/slowo globalne
+Poprawnosc        : PASS (0 bledow)
+Karta: NVIDIA GeForce GTX 1080 (CC 6.1), SM=20, shared/blok=49152 B
+N=3072  BS=32  TM=2  TN=1  W=2  shared/blok=12288 B  iters=1
+Czas/uruchomienie : 799.1179 ms
+Wydajnosc         : 72.56 GFLOP/s
+Efekt. pasmo (mdl): 6.85 GB/s
+CGMA teoret.      : 42.67 FLOP/slowo globalne
+Poprawnosc        : PASS (0 bledow)
+Karta: NVIDIA GeForce GTX 1080 (CC 6.1), SM=20, shared/blok=49152 B
+N=3072  BS=32  TM=2  TN=2  W=4  shared/blok=16384 B  iters=1
+Czas/uruchomienie : 557.0688 ms
+Wydajnosc         : 104.08 GFLOP/s
+Efekt. pasmo (mdl): 6.57 GB/s
+CGMA teoret.      : 64.00 FLOP/slowo globalne
+Poprawnosc        : PASS (0 bledow)
+Karta: NVIDIA GeForce GTX 1080 (CC 6.1), SM=20, shared/blok=49152 B
+N=3072  BS=32  TM=2  TN=4  W=8  shared/blok=24576 B  iters=1
+Czas/uruchomienie : 436.5579 ms
+Wydajnosc         : 132.82 GFLOP/s
+Efekt. pasmo (mdl): 6.31 GB/s
+CGMA teoret.      : 85.33 FLOP/slowo globalne
+Poprawnosc        : PASS (0 bledow)
+Karta: NVIDIA GeForce GTX 1080 (CC 6.1), SM=20, shared/blok=49152 B
+N=3072  BS=32  TM=4  TN=4  W=16  shared/blok=32768 B  iters=1
+Czas/uruchomienie : 332.3481 ms
+Wydajnosc         : 174.46 GFLOP/s
+Efekt. pasmo (mdl): 5.57 GB/s
+CGMA teoret.      : 128.00 FLOP/slowo globalne
+Poprawnosc        : PASS (0 bledow)
+
+
+prof 16 1 1; prof 16 2 2; prof 16 2 4; prof 16 4 4
+Karta: NVIDIA GeForce GTX 1080 (CC 6.1), SM=20, shared/blok=49152 B
+N=3072  BS=16  TM=1  TN=1  W=1  shared/blok=2048 B  iters=1
+Czas/uruchomienie : 1843.6855 ms
+Wydajnosc         : 31.45 GFLOP/s
+Efekt. pasmo (mdl): 7.88 GB/s
+CGMA teoret.      : 16.00 FLOP/slowo globalne
+Poprawnosc        : PASS (0 bledow)
+Karta: NVIDIA GeForce GTX 1080 (CC 6.1), SM=20, shared/blok=49152 B
+N=3072  BS=16  TM=2  TN=2  W=4  shared/blok=4096 B  iters=1
+Czas/uruchomienie : 902.4168 ms
+Wydajnosc         : 64.25 GFLOP/s
+Efekt. pasmo (mdl): 8.07 GB/s
+CGMA teoret.      : 32.00 FLOP/slowo globalne
+Poprawnosc        : PASS (0 bledow)
+Karta: NVIDIA GeForce GTX 1080 (CC 6.1), SM=20, shared/blok=49152 B
+N=3072  BS=16  TM=2  TN=4  W=8  shared/blok=6144 B  iters=1
+Czas/uruchomienie : 695.4914 ms
+Wydajnosc         : 83.37 GFLOP/s
+Efekt. pasmo (mdl): 7.87 GB/s
+CGMA teoret.      : 42.67 FLOP/slowo globalne
+Poprawnosc        : PASS (0 bledow)
+Karta: NVIDIA GeForce GTX 1080 (CC 6.1), SM=20, shared/blok=49152 B
+N=3072  BS=16  TM=4  TN=4  W=16  shared/blok=8192 B  iters=1
+Czas/uruchomienie : 482.9424 ms
+Wydajnosc         : 120.06 GFLOP/s
+Efekt. pasmo (mdl): 7.58 GB/s
+CGMA teoret.      : 64.00 FLOP/slowo globalne
+Poprawnosc        : PASS (0 bledow)
+
+
+>>> BS=32 TM=1 TN=1
+          2                        achieved_occupancy                          Achieved Occupancy    0.998799    0.998850    0.998824
+          2                           dram_read_bytes      Total bytes read from DRAM to L2 cache  3779372160  3788690944  3784031552
+          2                          dram_write_bytes   Total bytes written from L2 cache to DRAM    38563488    38589152    38576320
+          2                  shared_load_transactions                    Shared Load Transactions  1358954496  1358954496  1358954496
+>>> BS=32 TM=1 TN=2
+          2                        achieved_occupancy                          Achieved Occupancy    0.998372    0.998625    0.998499
+          2                           dram_read_bytes      Total bytes read from DRAM to L2 cache  3814494784  3820810496  3817652640
+          2                          dram_write_bytes   Total bytes written from L2 cache to DRAM    37634592    38492608    38063600
+          2                  shared_load_transactions                    Shared Load Transactions  1132462080  1132462080  1132462080
+>>> BS=32 TM=2 TN=1
+          2                        achieved_occupancy                          Achieved Occupancy    0.998045    0.998400    0.998222
+          2                           dram_read_bytes      Total bytes read from DRAM to L2 cache  2058795136  2065078464  2061936800
+          2                          dram_write_bytes   Total bytes written from L2 cache to DRAM    37628704    38527008    38077856
+          2                  shared_load_transactions                    Shared Load Transactions   905969664   905969664   905969664
+>>> BS=32 TM=2 TN=2
+          2                        achieved_occupancy                          Achieved Occupancy    0.996226    0.996478    0.996352
+          2                           dram_read_bytes      Total bytes read from DRAM to L2 cache  1942835328  1968002752  1955419040
+          2                          dram_write_bytes   Total bytes written from L2 cache to DRAM    38435584    38492864    38464224
+          2                  shared_load_transactions                    Shared Load Transactions   679477248   679477248   679477248
+>>> BS=32 TM=2 TN=4
+          2                        achieved_occupancy                          Achieved Occupancy    0.994399    0.994608    0.994503
+          2                           dram_read_bytes      Total bytes read from DRAM to L2 cache  1870265088  1896817408  1883541248
+          2                          dram_write_bytes   Total bytes written from L2 cache to DRAM    37371808    38263584    37817696
+          2                  shared_load_transactions                    Shared Load Transactions   566231040   566231040   566231040
+>>> BS=32 TM=4 TN=4
+          2                        achieved_occupancy                          Achieved Occupancy    0.499734    0.499737    0.499735
+          2                           dram_read_bytes      Total bytes read from DRAM to L2 cache   982988352   982995264   982991808
+          2                          dram_write_bytes   Total bytes written from L2 cache to DRAM    37687328    37699136    37693232
+          2                  shared_load_transactions                    Shared Load Transactions   339738624   339738624   339738624
+>>> BS=16 TM=1 TN=1
+          2                        achieved_occupancy                          Achieved Occupancy    0.998895    0.998990    0.998943
+          2                           dram_read_bytes      Total bytes read from DRAM to L2 cache  7340299200  7345786688  7343042944
+          2                          dram_write_bytes   Total bytes written from L2 cache to DRAM    37697824    38554624    38126224
+          2                  shared_load_transactions                    Shared Load Transactions  1358954496  1358954496  1358954496
+>>> BS=16 TM=2 TN=2
+          2                        achieved_occupancy                          Achieved Occupancy    0.748205    0.748286    0.748246
+          2                           dram_read_bytes      Total bytes read from DRAM to L2 cache  3718112768  3720229888  3719171328
+          2                          dram_write_bytes   Total bytes written from L2 cache to DRAM    38487200    38490816    38489008
+          2                  shared_load_transactions                    Shared Load Transactions   679477248   679477248   679477248
+>>> BS=16 TM=2 TN=4
+          2                        achieved_occupancy                          Achieved Occupancy    0.744508    0.745162    0.744835
+          2                           dram_read_bytes      Total bytes read from DRAM to L2 cache  3165810240  3200838592  3183324416
+          2                          dram_write_bytes   Total bytes written from L2 cache to DRAM    38492736    38520608    38506672
+          2                  shared_load_transactions                    Shared Load Transactions   566231040   566231040   566231040
+>>> BS=16 TM=4 TN=4
+          2                        achieved_occupancy                          Achieved Occupancy    0.497930    0.498748    0.498339
+          2                           dram_read_bytes      Total bytes read from DRAM to L2 cache  1784625280  1818135680  1801380480
+          2                          dram_write_bytes   Total bytes written from L2 cache to DRAM    38038464    38066720    38052592
+          2                  shared_load_transactions                    Shared Load Transactions   339738624   339738624   339738624

@@ -1,0 +1,48 @@
+inf160422@gpu-6:~/Desktop/cuda/cuda_na_kiju/cuda/projekt/src$ nvcc -O3 -std=c++14 -lineinfo -arch=sm_61 matrixMul_noreg.cu -o mm_noreg
+./mm        -n=3072 -bs=32 -tm=2 -tn=2 -iters=30      # wersja z rejestrami
+./mm_noreg  -n=3072 -bs=32 -tm=2 -tn=2 -iters=30      # wersja bez rejestrów
+# profil liczby dostępów do PW dla obu:
+nvprof --csv --log-file prof_reg.csv   --metrics shared_load_transactions ./mm       -n=3072 -bs=32 -tm=2 -tn=2 -iters=1
+nvprof --csv --log-file prof_noreg.csv --metrics shared_load_transactions ./mm_noreg -n=3072 -bs=32 -tm=2 -tn=2 -iters=1
+Karta: NVIDIA GeForce GTX 1080 (CC 6.1), SM=20, shared/blok=49152 B
+N=3072  BS=32  TM=2  TN=2  W=4  shared/blok=16384 B  iters=30
+Czas/uruchomienie : 22.2580 ms
+Wydajnosc         : 2605.00 GFLOP/s
+Efekt. pasmo (mdl): 164.51 GB/s
+CGMA teoret.      : 64.00 FLOP/slowo globalne
+Poprawnosc        : PASS (0 bledow)
+Karta: NVIDIA GeForce GTX 1080 (CC 6.1), SM=20, shared/blok=49152 B
+N=3072  BS=32  TM=2  TN=2  W=4  shared/blok=16384 B  iters=30
+Czas/uruchomienie : 21.1024 ms
+Wydajnosc         : 2747.65 GFLOP/s
+Efekt. pasmo (mdl): 173.52 GB/s
+CGMA teoret.      : 64.00 FLOP/slowo globalne
+Poprawnosc        : PASS (0 bledow)
+Karta: NVIDIA GeForce GTX 1080 (CC 6.1), SM=20, shared/blok=49152 B
+N=3072  BS=32  TM=2  TN=2  W=4  shared/blok=16384 B  iters=1
+Czas/uruchomienie : 23.6699 ms
+Wydajnosc         : 2449.61 GFLOP/s
+Efekt. pasmo (mdl): 154.70 GB/s
+CGMA teoret.      : 64.00 FLOP/slowo globalne
+Poprawnosc        : PASS (0 bledow)
+Karta: NVIDIA GeForce GTX 1080 (CC 6.1), SM=20, shared/blok=49152 B
+N=3072  BS=32  TM=2  TN=2  W=4  shared/blok=16384 B  iters=1
+Czas/uruchomienie : 23.7854 ms
+Wydajnosc         : 2437.71 GFLOP/s
+Efekt. pasmo (mdl): 153.94 GB/s
+CGMA teoret.      : 64.00 FLOP/slowo globalne
+Poprawnosc        : PASS (0 bledow)
+
+==9491== NVPROF is profiling process 9491, command: ./mm -n=3072 -bs=32 -tm=2 -tn=2 -iters=1
+==9491== Profiling application: ./mm -n=3072 -bs=32 -tm=2 -tn=2 -iters=1
+==9491== Profiling result:
+==9491== Metric result:
+"Device","Kernel","Invocations","Metric Name","Metric Description","Min","Max","Avg"
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=2, int=2>(float const *, float const *, float*, int)",2,"shared_load_transactions","Shared Load Transactions",679477248,679477248,679477248
+
+==9508== NVPROF is profiling process 9508, command: ./mm_noreg -n=3072 -bs=32 -tm=2 -tn=2 -iters=1
+==9508== Profiling application: ./mm_noreg -n=3072 -bs=32 -tm=2 -tn=2 -iters=1
+==9508== Profiling result:
+==9508== Metric result:
+"Device","Kernel","Invocations","Metric Name","Metric Description","Min","Max","Avg"
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=2, int=2>(float const *, float const *, float*, int)",2,"shared_load_transactions","Shared Load Transactions",679477248,679477248,679477248

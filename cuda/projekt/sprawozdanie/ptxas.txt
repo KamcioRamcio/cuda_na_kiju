@@ -1,0 +1,73 @@
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_Z10gemmCoarseILi16ELi4ELi4EEvPKfS1_Pfi' for 'sm_61'
+ptxas info    : Function properties for _Z10gemmCoarseILi16ELi4ELi4EEvPKfS1_Pfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 56 registers, 8192 bytes smem, 348 bytes cmem[0]
+ptxas info    : Compiling entry function '_Z10gemmCoarseILi16ELi4ELi2EEvPKfS1_Pfi' for 'sm_61'
+ptxas info    : Function properties for _Z10gemmCoarseILi16ELi4ELi2EEvPKfS1_Pfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 48 registers, 6144 bytes smem, 348 bytes cmem[0]
+ptxas info    : Compiling entry function '_Z10gemmCoarseILi16ELi2ELi4EEvPKfS1_Pfi' for 'sm_61'
+ptxas info    : Function properties for _Z10gemmCoarseILi16ELi2ELi4EEvPKfS1_Pfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, 6144 bytes smem, 348 bytes cmem[0]
+ptxas info    : Compiling entry function '_Z10gemmCoarseILi16ELi4ELi1EEvPKfS1_Pfi' for 'sm_61'
+ptxas info    : Function properties for _Z10gemmCoarseILi16ELi4ELi1EEvPKfS1_Pfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, 5120 bytes smem, 348 bytes cmem[0]
+ptxas info    : Compiling entry function '_Z10gemmCoarseILi16ELi1ELi4EEvPKfS1_Pfi' for 'sm_61'
+ptxas info    : Function properties for _Z10gemmCoarseILi16ELi1ELi4EEvPKfS1_Pfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 32 registers, 5120 bytes smem, 348 bytes cmem[0]
+ptxas info    : Compiling entry function '_Z10gemmCoarseILi16ELi2ELi2EEvPKfS1_Pfi' for 'sm_61'
+ptxas info    : Function properties for _Z10gemmCoarseILi16ELi2ELi2EEvPKfS1_Pfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, 4096 bytes smem, 348 bytes cmem[0]
+ptxas info    : Compiling entry function '_Z10gemmCoarseILi16ELi2ELi1EEvPKfS1_Pfi' for 'sm_61'
+ptxas info    : Function properties for _Z10gemmCoarseILi16ELi2ELi1EEvPKfS1_Pfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 32 registers, 3072 bytes smem, 348 bytes cmem[0]
+ptxas info    : Compiling entry function '_Z10gemmCoarseILi16ELi1ELi2EEvPKfS1_Pfi' for 'sm_61'
+ptxas info    : Function properties for _Z10gemmCoarseILi16ELi1ELi2EEvPKfS1_Pfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 32 registers, 3072 bytes smem, 348 bytes cmem[0]
+ptxas info    : Compiling entry function '_Z10gemmCoarseILi16ELi1ELi1EEvPKfS1_Pfi' for 'sm_61'
+ptxas info    : Function properties for _Z10gemmCoarseILi16ELi1ELi1EEvPKfS1_Pfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 32 registers, 2048 bytes smem, 348 bytes cmem[0]
+ptxas info    : Compiling entry function '_Z10gemmCoarseILi32ELi4ELi4EEvPKfS1_Pfi' for 'sm_61'
+ptxas info    : Function properties for _Z10gemmCoarseILi32ELi4ELi4EEvPKfS1_Pfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 56 registers, 32768 bytes smem, 348 bytes cmem[0]
+ptxas info    : Compiling entry function '_Z10gemmCoarseILi32ELi4ELi2EEvPKfS1_Pfi' for 'sm_61'
+ptxas info    : Function properties for _Z10gemmCoarseILi32ELi4ELi2EEvPKfS1_Pfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, 24576 bytes smem, 348 bytes cmem[0]
+ptxas info    : Compiling entry function '_Z10gemmCoarseILi32ELi2ELi4EEvPKfS1_Pfi' for 'sm_61'
+ptxas info    : Function properties for _Z10gemmCoarseILi32ELi2ELi4EEvPKfS1_Pfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 32 registers, 24576 bytes smem, 348 bytes cmem[0]
+ptxas info    : Compiling entry function '_Z10gemmCoarseILi32ELi4ELi1EEvPKfS1_Pfi' for 'sm_61'
+ptxas info    : Function properties for _Z10gemmCoarseILi32ELi4ELi1EEvPKfS1_Pfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 36 registers, 20480 bytes smem, 348 bytes cmem[0]
+ptxas info    : Compiling entry function '_Z10gemmCoarseILi32ELi1ELi4EEvPKfS1_Pfi' for 'sm_61'
+ptxas info    : Function properties for _Z10gemmCoarseILi32ELi1ELi4EEvPKfS1_Pfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 32 registers, 20480 bytes smem, 348 bytes cmem[0]
+ptxas info    : Compiling entry function '_Z10gemmCoarseILi32ELi2ELi2EEvPKfS1_Pfi' for 'sm_61'
+ptxas info    : Function properties for _Z10gemmCoarseILi32ELi2ELi2EEvPKfS1_Pfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 32 registers, 16384 bytes smem, 348 bytes cmem[0]
+ptxas info    : Compiling entry function '_Z10gemmCoarseILi32ELi2ELi1EEvPKfS1_Pfi' for 'sm_61'
+ptxas info    : Function properties for _Z10gemmCoarseILi32ELi2ELi1EEvPKfS1_Pfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 32 registers, 12288 bytes smem, 348 bytes cmem[0]
+ptxas info    : Compiling entry function '_Z10gemmCoarseILi32ELi1ELi2EEvPKfS1_Pfi' for 'sm_61'
+ptxas info    : Function properties for _Z10gemmCoarseILi32ELi1ELi2EEvPKfS1_Pfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 32 registers, 12288 bytes smem, 348 bytes cmem[0]
+ptxas info    : Compiling entry function '_Z10gemmCoarseILi32ELi1ELi1EEvPKfS1_Pfi' for 'sm_61'
+ptxas info    : Function properties for _Z10gemmCoarseILi32ELi1ELi1EEvPKfS1_Pfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 28 registers, 8192 bytes smem, 348 bytes cmem[0]

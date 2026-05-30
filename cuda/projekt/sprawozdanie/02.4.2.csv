@@ -1,0 +1,165 @@
+==7382== NVPROF is profiling process 7382, command: ./mm -n=3072 -bs=32 -tm=1 -tn=1 -iters=1
+==7382== Some kernel(s) will be replayed on device 0 in order to collect all events/metrics.
+==7382== Profiling application: ./mm -n=3072 -bs=32 -tm=1 -tn=1 -iters=1
+==7382== Profiling result:
+==7382== Metric result:
+"Device","Kernel","Invocations","Metric Name","Metric Description","Min","Max","Avg"
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",2,"achieved_occupancy","Achieved Occupancy",0.998863,0.998912,0.998888
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",2,"ipc","Executed IPC",1.488754,1.494951,1.491852
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",2,"gld_transactions","Global Load Transactions",905969666,905969666,905969666
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",2,"gst_transactions","Global Store Transactions",1179648,1179648,1179648
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",2,"shared_load_transactions","Shared Load Transactions",1358954496,1358954496,1358954496
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",2,"shared_store_transactions","Shared Store Transactions",56623104,56623104,56623104
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",2,"shared_load_transactions_per_request","Shared Memory Load Transactions Per Request",1.200000,1.200000,1.200000
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",2,"gld_throughput","Global Load Throughput",147.859002GB/s,150.555402GB/s,149.195020GB/s
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",2,"gst_throughput","Global Store Throughput",788.581342MB/s,802.962145MB/s,795.706772MB/s
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",2,"dram_read_throughput","Device Memory Read Throughput",77.556851GB/s,78.580343GB/s,78.063973GB/s
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",2,"dram_write_throughput","Device Memory Write Throughput",803.041103MB/s,806.636553MB/s,804.855071MB/s
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",2,"dram_read_bytes","Total bytes read from DRAM to L2 cache",3782868288,3801684224,3792276256
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",2,"dram_write_bytes","Total bytes written from L2 cache to DRAM",37752448,38613024,38182736
+
+==7411== NVPROF is profiling process 7411, command: ./mm -n=3072 -bs=32 -tm=1 -tn=1 -iters=2
+==7411== Some kernel(s) will be replayed on device 0 in order to collect all events/metrics.
+==7411== Profiling application: ./mm -n=3072 -bs=32 -tm=1 -tn=1 -iters=2
+==7411== Profiling result:
+==7411== Metric result:
+"Device","Kernel","Invocations","Metric Name","Metric Description","Min","Max","Avg"
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",3,"achieved_occupancy","Achieved Occupancy",0.998698,0.998785,0.998745
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",3,"ipc","Executed IPC",1.487642,1.491011,1.489753
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",3,"gld_transactions","Global Load Transactions",905969666,905969666,905969666
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",3,"gst_transactions","Global Store Transactions",1179648,1179648,1179648
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",3,"shared_load_transactions","Shared Load Transactions",1358954496,1358954496,1358954496
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",3,"shared_store_transactions","Shared Store Transactions",56623104,56623104,56623104
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",3,"shared_load_transactions_per_request","Shared Memory Load Transactions Per Request",1.200000,1.200000,1.200000
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",3,"gld_throughput","Global Load Throughput",150.610478GB/s,150.700244GB/s,150.650380GB/s
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",3,"gst_throughput","Global Store Throughput",803.255881MB/s,803.734632MB/s,803.468692MB/s
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",3,"dram_read_throughput","Device Memory Read Throughput",78.205242GB/s,79.517799GB/s,78.850406GB/s
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",3,"dram_write_throughput","Device Memory Write Throughput",801.995482MB/s,821.025983MB/s,808.882146MB/s
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",3,"dram_read_bytes","Total bytes read from DRAM to L2 cache",3762685440,3826597696,3793476032
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",3,"dram_write_bytes","Total bytes written from L2 cache to DRAM",37689504,38576160,38003072
+
+==7430== NVPROF is profiling process 7430, command: ./mm -n=3072 -bs=32 -tm=1 -tn=1 -iters=4
+==7430== Some kernel(s) will be replayed on device 0 in order to collect all events/metrics.
+==7430== Profiling application: ./mm -n=3072 -bs=32 -tm=1 -tn=1 -iters=4
+==7430== Profiling result:
+==7430== Metric result:
+"Device","Kernel","Invocations","Metric Name","Metric Description","Min","Max","Avg"
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",5,"achieved_occupancy","Achieved Occupancy",0.998724,0.998941,0.998816
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",5,"ipc","Executed IPC",1.488362,1.497593,1.490870
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",5,"gld_transactions","Global Load Transactions",905969666,905969666,905969666
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",5,"gst_transactions","Global Store Transactions",1179648,1179648,1179648
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",5,"shared_load_transactions","Shared Load Transactions",1358954496,1358954496,1358954496
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",5,"shared_store_transactions","Shared Store Transactions",56623104,56623104,56623104
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",5,"shared_load_transactions_per_request","Shared Memory Load Transactions Per Request",1.200000,1.200000,1.200000
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",5,"gld_throughput","Global Load Throughput",150.622496GB/s,150.793981GB/s,150.750743GB/s
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",5,"gst_throughput","Global Store Throughput",803.319978MB/s,804.234563MB/s,804.003961MB/s
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",5,"dram_read_throughput","Device Memory Read Throughput",78.673706GB/s,78.977515GB/s,78.855950GB/s
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",5,"dram_write_throughput","Device Memory Write Throughput",802.502862MB/s,819.792952MB/s,809.138853MB/s
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",5,"dram_read_bytes","Total bytes read from DRAM to L2 cache",3781489664,3795972864,3791217075
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=32, int=1, int=1>(float const *, float const *, float*, int)",5,"dram_write_bytes","Total bytes written from L2 cache to DRAM",37668640,38522816,37989824
+
+==7449== NVPROF is profiling process 7449, command: ./mm -n=3072 -bs=16 -tm=1 -tn=1 -iters=4
+==7449== Some kernel(s) will be replayed on device 0 in order to collect all events/metrics.
+==7449== Profiling application: ./mm -n=3072 -bs=16 -tm=1 -tn=1 -iters=4
+==7449== Profiling result:
+==7449== Metric result:
+"Device","Kernel","Invocations","Metric Name","Metric Description","Min","Max","Avg"
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",5,"achieved_occupancy","Achieved Occupancy",0.998902,0.998971,0.998939
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",5,"ipc","Executed IPC",1.181801,1.205230,1.192587
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",5,"gld_transactions","Global Load Transactions",1811939330,1811939330,1811939330
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",5,"gst_transactions","Global Store Transactions",1179648,1179648,1179648
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",5,"shared_load_transactions","Shared Load Transactions",1358954496,1358954496,1358954496
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",5,"shared_store_transactions","Shared Store Transactions",113246208,113246208,113246208
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",5,"shared_load_transactions_per_request","Shared Memory Load Transactions Per Request",1.200000,1.200000,1.200000
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",5,"gld_throughput","Global Load Throughput",206.744340GB/s,208.794105GB/s,207.744910GB/s
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",5,"gst_throughput","Global Store Throughput",551.318240MB/s,556.784278MB/s,553.986425MB/s
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",5,"dram_read_throughput","Device Memory Read Throughput",104.890181GB/s,106.172866GB/s,105.463233GB/s
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",5,"dram_write_throughput","Device Memory Write Throughput",551.458448MB/s,567.447011MB/s,558.883905MB/s
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",5,"dram_read_bytes","Total bytes read from DRAM to L2 cache",7342018752,7372174208,7358754739
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",5,"dram_write_bytes","Total bytes written from L2 cache to DRAM",37707936,38599616,38082451
+
+==7467== NVPROF is profiling process 7467, command: ./mm -n=3072 -bs=16 -tm=1 -tn=1 -iters=2
+==7467== Some kernel(s) will be replayed on device 0 in order to collect all events/metrics.
+==7467== Profiling application: ./mm -n=3072 -bs=16 -tm=1 -tn=1 -iters=2
+==7467== Profiling result:
+==7467== Metric result:
+"Device","Kernel","Invocations","Metric Name","Metric Description","Min","Max","Avg"
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",3,"achieved_occupancy","Achieved Occupancy",0.998945,0.999088,0.998997
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",3,"ipc","Executed IPC",1.180852,1.272014,1.214507
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",3,"gld_transactions","Global Load Transactions",1811939330,1811939330,1811939330
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",3,"gst_transactions","Global Store Transactions",1179648,1179648,1179648
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",3,"shared_load_transactions","Shared Load Transactions",1358954496,1358954496,1358954496
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",3,"shared_store_transactions","Shared Store Transactions",113246208,113246208,113246208
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",3,"shared_load_transactions_per_request","Shared Memory Load Transactions Per Request",1.200000,1.200000,1.200000
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",3,"gld_throughput","Global Load Throughput",207.757042GB/s,208.433195GB/s,208.035619GB/s
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",3,"gst_throughput","Global Store Throughput",554.018777MB/s,555.821852MB/s,554.761649MB/s
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",3,"dram_read_throughput","Device Memory Read Throughput",105.446260GB/s,105.665975GB/s,105.556740GB/s
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",3,"dram_write_throughput","Device Memory Write Throughput",554.076074MB/s,566.939467MB/s,558.725929MB/s
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",3,"dram_read_bytes","Total bytes read from DRAM to L2 cache",7348554496,7359265664,7354986986
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",3,"dram_write_bytes","Total bytes written from L2 cache to DRAM",37703584,38599232,38018485
+
+
+==7485== NVPROF is profiling process 7485, command: ./mm -n=3072 -bs=16 -tm=1 -tn=1 -iters=1
+==7485== Some kernel(s) will be replayed on device 0 in order to collect all events/metrics.
+==7485== Profiling application: ./mm -n=3072 -bs=16 -tm=1 -tn=1 -iters=1
+==7485== Profiling result:
+==7485== Metric result:
+"Device","Kernel","Invocations","Metric Name","Metric Description","Min","Max","Avg"
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",2,"achieved_occupancy","Achieved Occupancy",0.998985,0.999008,0.998997
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",2,"ipc","Executed IPC",1.183925,1.191937,1.187931
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",2,"gld_transactions","Global Load Transactions",1811939330,1811939330,1811939330
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",2,"gst_transactions","Global Store Transactions",1179648,1179648,1179648
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",2,"shared_load_transactions","Shared Load Transactions",1358954496,1358954496,1358954496
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",2,"shared_store_transactions","Shared Store Transactions",113246208,113246208,113246208
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",2,"shared_load_transactions_per_request","Shared Memory Load Transactions Per Request",1.200000,1.200000,1.200000
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",2,"gld_throughput","Global Load Throughput",207.693950GB/s,208.400617GB/s,208.046683GB/s
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",2,"gst_throughput","Global Store Throughput",553.850533MB/s,555.734977MB/s,554.791155MB/s
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",2,"dram_read_throughput","Device Memory Read Throughput",105.093337GB/s,105.811061GB/s,105.451589GB/s
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",2,"dram_write_throughput","Device Memory Write Throughput",566.359083MB/s,568.340734MB/s,567.348226MB/s
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",2,"dram_read_bytes","Total bytes read from DRAM to L2 cache",7334744256,7359794816,7347269536
+"NVIDIA GeForce GTX 1080 (0)","void gemmCoarse<int=16, int=1, int=1>(float const *, float const *, float*, int)",2,"dram_write_bytes","Total bytes written from L2 cache to DRAM",38601280,38604992,38603136
+
+
+
+Karta: NVIDIA GeForce GTX 1080 (CC 6.1), SM=20, shared/blok=49152 B
+N=3072  BS=32  TM=1  TN=1  W=1  shared/blok=8192 B  iters=1
+Czas/uruchomienie : 719.7672 ms
+Wydajnosc         : 80.56 GFLOP/s
+Efekt. pasmo (mdl): 10.12 GB/s
+CGMA teoret.      : 32.00 FLOP/slowo globalne
+Poprawnosc        : PASS (0 bledow)
+
+N=3072  BS=32  TM=1  TN=1  W=1  shared/blok=8192 B  iters=2
+Czas/uruchomienie : 719.0154 ms
+Wydajnosc         : 80.64 GFLOP/s
+Efekt. pasmo (mdl): 10.13 GB/s
+CGMA teoret.      : 32.00 FLOP/slowo globalne
+Poprawnosc        : PASS (0 bledow)
+
+N=3072  BS=32  TM=1  TN=1  W=1  shared/blok=8192 B  iters=4
+Czas/uruchomienie : 718.2148 ms
+Wydajnosc         : 80.73 GFLOP/s
+Efekt. pasmo (mdl): 10.14 GB/s
+CGMA teoret.      : 32.00 FLOP/slowo globalne
+Poprawnosc        : PASS (0 bledow)
+
+N=3072  BS=16  TM=1  TN=1  W=1  shared/blok=2048 B  iters=4
+Czas/uruchomienie : 1135.9843 ms
+Wydajnosc         : 51.04 GFLOP/s
+Efekt. pasmo (mdl): 12.79 GB/s
+CGMA teoret.      : 16.00 FLOP/slowo globalne
+Poprawnosc        : PASS (0 bledow)
+
+N=3072  BS=16  TM=1  TN=1  W=1  shared/blok=2048 B  iters=2
+Czas/uruchomienie : 1135.2542 ms
+Wydajnosc         : 51.07 GFLOP/s
+Efekt. pasmo (mdl): 12.80 GB/s
+CGMA teoret.      : 16.00 FLOP/slowo globalne
+Poprawnosc        : PASS (0 bledow)
+
+N=3072  BS=16  TM=1  TN=1  W=1  shared/blok=2048 B  iters=1
+Czas/uruchomienie : 1140.9667 ms
+Wydajnosc         : 50.82 GFLOP/s
+Efekt. pasmo (mdl): 12.74 GB/s
+CGMA teoret.      : 16.00 FLOP/slowo globalne
+Poprawnosc        : PASS (0 bledow)

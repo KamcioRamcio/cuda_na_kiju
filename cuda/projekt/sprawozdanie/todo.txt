@@ -1,0 +1,242 @@
+```markdown
+# Uruchomienia programów — krok po kroku + co czym uzupełnić w sprawku
+
+> Jedna maszyna: serwer GPU **GTX 1080 (CC 6.1)**, łączymy się po **SSH**.
+> Wszystko (kompilacja, pomiary, profiler) robimy tam.
+> Stałe założenia: **N = 3072**, **iters = 30**, każdy wariant **3 razy** (bierzemy średnią).
+> Profiler: **nvprof**.
+
+---
+
+## Ściąga — przełączniki `./mm`
+
+| Flaga | Znaczenie | Domyślnie |
+|---|---|---|
+| `-n=N` | rozmiar macierzy N×N (podzielne przez BS·TM i BS·TN) | 3072 |
+| `-bs=BS` | bok bloku wątków (16 lub 32) | 32 |
+| `-tm=TM` | wyniki na wątek w pionie (1,2,4) | 1 |
+| `-tn=TN` | wyniki na wątek w poziomie (1,2,4) | 1 |
+| `-iters=K` | ile powtórzeń kernela do uśrednienia czasu | 30 |
+| `-dev=D` | numer karty | 0 |
+| `-check` | PEŁNA weryfikacja na CPU (wolna → tylko małe N) | — |
+| `-spot=M` | weryfikacja wyrywkowa M losowych elementów | 512 |
+| `-csv` | wypisz jeden wiersz CSV (do zbiorczego pliku) | — |
+
+Liczba wyników na wątek: **W = TM·TN**. Bez `-csv` program wypisuje czytelnie: czas, GFLOP/s, efekt. pasmo, CGMA, PASS/FAIL.
+
+**Badane warianty (te trafiają do sprawka):**
+- `BS=32`: 1×1, 1×2, 2×1, 2×2, 2×4, 4×4
+- `BS=16`: 1×1, 2×2, 2×4, 4×4
+
+---
+
+## KROK 0 — wejście na serwer i dane maszyny
+**Po co:** wypełnić tabelę środowiska (T1) i logi do załączników.
+
+```bash
+ssh user@serwer-gpu                 # wejście na maszynę z GPU
+nvidia-smi                          # model karty, pamięć, sterownik
+nvidia-smi -q | grep -iE "driver|cuda"   # wersja sterownika / CUDA
+nvcc --version                      # wersja CUDA Toolkit
+# jeśli jest deviceQuery z próbek CUDA:
+deviceQuery | tee deviceQuery.log
+```
+**→ w sprawku:** Tabela **T1 (Srodowisko)** — pola `\TODO`: **Pamiec karty**, **CUDA Toolkit**, **Sterownik**. Logi `nvidia-smi`, `deviceQuery` → sekcja **Zalaczniki**.
+
+---
+
+## KROK 1 — kompilacja
+**Po co:** zbudować binarkę `mm` pod GTX 1080 (sm_61).
+
+```bash
+cd projekt/src
+make vdi          # = nvcc -O3 -std=c++14 -lineinfo -arch=sm_61 matrixMul_coarse.cu -o mm
+ls -l mm          # sprawdź, że powstała
+```
+**→ w sprawku:** nic do wpisania; komenda kompilacji jest już w sekcji **Srodowisko**.
+
+---
+
+## KROK 2 — liczba rejestrów na wątek
+**Po co:** kolumna „rej./watek" w T3/T4 oraz dokończenie tabeli occupancy.
+
+```bash
+nvcc -O3 -std=c++14 -arch=sm_61 --ptxas-options=-v -c matrixMul_coarse.cu -o /dev/null 2>&1 | tee ptxas.txt
+```
+Szukaj w wyjściu linii `Used N registers` dla każdej instancji `gemmCoarse<BS,TM,TN>`.
+
+**→ w sprawku:**
+- T3 i T4 — kolumna **rej./watek** (po jednym wpisie na wariant).
+- Tabela **„Ile blokow miesci sie na SM"** — pola `\TODO{wg rejestrow}` (policz: 65536 / rej. / (BS·BS) zaokrąglone w dół, porównaj z limitem z PW).
+
+---
+
+## KROK 3 — test poprawności
+**Po co:** tabela „Test poprawnosci". Dane są niejednorodne (zależne od indeksów), więc błąd w dostępie się ujawni.
+
+Pełna weryfikacja na **małym N** (szybka), dla każdego wariantu:
+```bash
+# BS=32
+./mm -n=512 -bs=32 -tm=1 -tn=1 -check
+./mm -n=512 -bs=32 -tm=1 -tn=2 -check
+./mm -n=512 -bs=32 -tm=2 -tn=1 -check
+./mm -n=512 -bs=32 -tm=2 -tn=2 -check
+./mm -n=512 -bs=32 -tm=2 -tn=4 -check
+./mm -n=512 -bs=32 -tm=4 -tn=4 -check
+# BS=16
+./mm -n=512 -bs=16 -tm=1 -tn=1 -check
+./mm -n=512 -bs=16 -tm=2 -tn=2 -check
+./mm -n=512 -bs=16 -tm=2 -tn=4 -check
+./mm -n=512 -bs=16 -tm=4 -tn=4 -check
+```
+Każda komenda kończy się `Poprawnosc : PASS` (albo FAIL). Weryfikacja wyrywkowa na dużym N robi się sama przy KROKU 4 (kolumna `verify` w CSV).
+
+**→ w sprawku:** Tabela **„Test poprawnosci"** — wpisz **OK/ZLE** w kolumnach BS=16 i BS=32. Pole `\TODO{liczba}` (ile losowych elementów) = **512** (domyślny `-spot`).
+
+---
+
+## KROK 4 — pomiary wydajności (cała matryca)
+**Po co:** czas i GFLOP/s do T3/T4. Zegar najlepiej ustabilizować.
+
+```bash
+# (opcjonalnie, jeśli masz sudo) wyłącz GPU Boost dla powtarzalności:
+sudo nvidia-smi -pm 1
+sudo nvidia-smi -lgc 1700,1700        # zablokuj zegar (przykładowa wartość)
+
+# pełen przebieg do CSV, 3 razy (powtórzenia dla średniej):
+cd projekt/src
+./run_experiments.sh 3072 30 0 | tee wyniki_run1.csv
+./run_experiments.sh 3072 30 0 | tee wyniki_run2.csv
+./run_experiments.sh 3072 30 0 | tee wyniki_run3.csv
+
+# po pomiarach przywróć zegar:
+sudo nvidia-smi -rgc
+```
+CSV ma kolumny: `device,N,BS,TM,TN,W,shared_bytes,ms,gflops,eff_GBps,cgma,verify`.
+
+Jeśli chcesz pojedynczo (np. tylko warianty z tabel):
+```bash
+./mm -n=3072 -bs=32 -tm=2 -tn=2 -iters=30      # czytelny wydruk: czas, GFLOP/s, CGMA, PASS
+```
+
+**Kontrola N:** jeśli „Czas/uruchomienie" dla 1×1 < ~5 ms, karta jest niedociążona — podnieś `-n=4096` (lub 6144) i powtórz **wszystko** z nowym N.
+
+**→ w sprawku:**
+- T3 (BS=32) i T4 (BS=16): kolumny **czas [ms]** i **GFLOP/s** (średnia z 3 przebiegów).
+- Sekcja **Plan eksperymentow**: `\TODO` przy **N** = 3072, **iters** = 30, **powtórzenia** = 3, **zegar** = zablokowany/nie (zależnie czy miałeś sudo).
+- CSV → **Zalaczniki**.
+
+---
+
+## KROK 5 — profilowanie (occupancy + ruch DRAM)
+**Po co:** kolumny occupancy i dram_read_bytes w T3/T4, oraz intensywność arytmetyczna (AI).
+
+Dla profilera dajemy `-iters=1` (nvprof i tak powtarza kernel). Jeden plik CSV na wariant:
+```bash
+# wzór jednego uruchomienia:
+nvprof --csv --log-file prof_bs32_w4.csv \
+  --metrics achieved_occupancy,gld_transactions,gld_efficiency,\
+shared_load_transactions,shared_load_transactions_per_request,\
+dram_read_bytes,dram_write_bytes \
+  ./mm -n=3072 -bs=32 -tm=2 -tn=2 -iters=1
+```
+Albo pętlą po wszystkich wariantach z tabel:
+```bash
+cd projekt/src
+prof () { nvprof --csv --log-file "prof_bs${1}_tm${2}_tn${3}.csv" \
+  --metrics achieved_occupancy,gld_transactions,gld_efficiency,shared_load_transactions,shared_load_transactions_per_request,dram_read_bytes,dram_write_bytes \
+  ./mm -n=3072 -bs=$1 -tm=$2 -tn=$3 -iters=1; }
+# BS=32
+prof 32 1 1; prof 32 1 2; prof 32 2 1; prof 32 2 2; prof 32 2 4; prof 32 4 4
+# BS=16
+prof 16 1 1; prof 16 2 2; prof 16 2 4; prof 16 4 4
+```
+
+**→ w sprawku:**
+- T3/T4: kolumny **occupancy** (`achieved_occupancy`) i **dram_read_bytes**.
+- Tabela **„CGMA teor. kontra intensywnosc zmierzona"**: kolumna **AI zmierzona** = `2·N³ / (dram_read_bytes + dram_write_bytes)` (policz ręcznie albo skryptem). CGMA teoretyczne jest już wpisane (32/64/128).
+- Pliki `prof_*.csv` → **Zalaczniki**.
+
+---
+
+## KROK 6 — rejestry kontra czytanie wprost z PW
+**Po co:** wymagana tabela „Rejestry kontra PW". **UWAGA: to jedyny krok wymagający małej zmiany w kodzie** — obecny kernel zawsze używa rejestrów (`aReg`/`bReg`).
+
+Najprościej: zrób kopię kernela bez przepisywania do rejestrów (czyta `As`/`Bs` bezpośrednio w pętli mnożeń) i zbuduj osobną binarkę. Zmieniany fragment (wewnętrzna pętla po `k`):
+```cpp
+// WERSJA BEZ REJESTROW (zamiast aReg/bReg):
+for (int k = 0; k < BK; ++k) {
+  for (int i = 0; i < TM; ++i)
+    for (int j = 0; j < TN; ++j)
+      acc[i][j] += As[ty + i*BS][k] * Bs[k][tx + j*BS];   // czyta z PW za każdym razem
+}
+```
+Zapisz jako `matrixMul_noreg.cu`, zbuduj i zmierz dla jednego wariantu (np. BS=32, 2×2):
+```bash
+nvcc -O3 -std=c++14 -lineinfo -arch=sm_61 matrixMul_noreg.cu -o mm_noreg
+./mm        -n=3072 -bs=32 -tm=2 -tn=2 -iters=30      # wersja z rejestrami
+./mm_noreg  -n=3072 -bs=32 -tm=2 -tn=2 -iters=30      # wersja bez rejestrów
+# profil liczby dostępów do PW dla obu:
+nvprof --csv --log-file prof_reg.csv   --metrics shared_load_transactions ./mm       -n=3072 -bs=32 -tm=2 -tn=2 -iters=1
+nvprof --csv --log-file prof_noreg.csv --metrics shared_load_transactions ./mm_noreg -n=3072 -bs=32 -tm=2 -tn=2 -iters=1
+```
+**→ w sprawku:** Tabela **„Rejestry kontra czytanie wprost z PW"** — wpisz czas, GFLOP/s i `shared_load_transactions` dla obu wersji. W „Omowieniu" punkt **Rejestry kontra PW**.
+
+> Jeśli nie chcecie zmieniać kodu: można ten punkt opisać krótko jakościowo (rejestry mają mniej instrukcji dostępu niż PW), ale wtedy tracicie łatwy, konkretny pomiar do obrony.
+
+---
+
+## KROK 7 — wykresy
+**Po co:** rysunki `wykres-gflops` i `wykres-occ` (główny materiał na obronę).
+
+```bash
+pip install pandas matplotlib --user      # jeśli brak
+python3 - <<'PY'
+import pandas as pd, matplotlib.pyplot as plt
+df = pd.read_csv("wyniki_run1.csv")       # albo uśredniony plik
+for bs in (16, 32):
+    d = df[df.BS == bs].sort_values("W")
+    plt.plot(d.W, d.gflops, marker="o", label=f"BS={bs}")
+plt.xlabel("wyniki na watek W"); plt.ylabel("GFLOP/s"); plt.legend(); plt.grid(True)
+plt.savefig("wykres_gflops.png", dpi=150)
+PY
+```
+Wykres occupancy zrób analogicznie z wartości `achieved_occupancy` zebranych w KROKU 5.
+
+**→ w sprawku:** wstaw obrazki w makro `\rysunek`, np.
+`\rysunek{wykres-gflops}{...}{wykres_gflops.png}` i `\rysunek{wykres-occ}{...}{wykres_occ.png}`.
+
+---
+
+## KROK 8 — rysunki teoretyczne (ręcznie)
+Nie wymagają uruchamiania programu — robisz w draw.io / PowerPoint i eksportujesz do PNG:
+- **R1** hierarchia pamięci (globalna→PW→rejestry),
+- **R2** coalescing (warp = 1 transakcja),
+- **R3** banki PW (brak konfliktu),
+- **R5** wątek→komórki C ze skokiem BS.
+
+**→ w sprawku:** podmień puste ramki `\rysunek{R1..}{...}{}` na ścieżki do PNG.
+
+---
+
+## Mapa: która komenda → które miejsce w sprawku
+
+| Krok / komenda | Uzupełnia w sprawku |
+|---|---|
+| K0: `nvidia-smi`, `nvcc --version`, `deviceQuery` | T1 (Pamiec karty, CUDA Toolkit, Sterownik) + załączniki |
+| K1: `make vdi` | — (komenda już opisana) |
+| K2: `nvcc --ptxas-options=-v` | T3/T4 kol. „rej./watek"; tabela occupancy `\TODO{wg rejestrow}` |
+| K3: `./mm ... -check` (małe N) | Tabela „Test poprawnosci" (OK/ZLE); `\TODO{liczba}`=512 |
+| K4: `run_experiments.sh` ×3 | T3/T4 kol. czas i GFLOP/s; Plan eksp. (N, iters, powtórzenia, zegar); CSV w załącznikach |
+| K5: `nvprof --metrics ...` | T3/T4 kol. occupancy i dram_read_bytes; tabela AI; pliki prof w załącznikach |
+| K6: `mm_noreg` + nvprof | Tabela „Rejestry kontra PW"; punkt w „Omowieniu" |
+| K7: skrypt python | Rysunki wykres-gflops, wykres-occ |
+| K8: draw.io | Rysunki R1, R2, R3, R5 |
+
+## Pozostałe pola `\TODO` w sprawku (ręcznie, bez uruchamiania)
+- Strona tytułowa: uczelnia/wydział, autorzy + nr indeksu, grupa, prowadzący.
+- Plan eksperymentów: wybór N (3072), zegar zablokowany/nie.
+- „Omowienie wynikow": wszystkie punkty (wpisz liczby z tabel).
+- „Wnioski": optimum W dla BS=16 i BS=32, rola bloku, rejestry pomagają/nie, teoria vs pomiar.
+- „Co sie nie udalo": jak wszystko poszło — napisz, że nie było niepowodzeń; jak coś padło (np. wariant > 49152 B PW) — wklej komunikat.
+```

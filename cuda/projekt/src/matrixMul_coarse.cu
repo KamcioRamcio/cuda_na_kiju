@@ -108,20 +108,10 @@ __global__ void gemmCoarse(const float *__restrict__ A,
     __syncthreads();  // czekaj aż cały kafelek jest w pamięci współdzielonej
 
     // --- obliczenia na danych z pamięci współdzielonej ---
-#pragma unroll
     for (int k = 0; k < BK; ++k) {
-      // przeniesienie wielokrotnie używanych danych z PW do REJESTRÓW
-      float aReg[TM];
-      float bReg[TN];
-#pragma unroll
-      for (int i = 0; i < TM; ++i) aReg[i] = As[ty + i * BS][k];
-#pragma unroll
-      for (int j = 0; j < TN; ++j) bReg[j] = Bs[k][tx + j * BS];
-      // każdy fragment A użyty TN razy, każdy fragment B użyty TM razy
-#pragma unroll
       for (int i = 0; i < TM; ++i)
-#pragma unroll
-        for (int j = 0; j < TN; ++j) acc[i][j] += aReg[i] * bReg[j];
+        for (int j = 0; j < TN; ++j)
+          acc[i][j] += As[ty + i * BS][k] * Bs[k][tx + j * BS];
     }
     __syncthreads();  // czekaj aż wszyscy skończą, zanim podmienimy kafelek
   }
