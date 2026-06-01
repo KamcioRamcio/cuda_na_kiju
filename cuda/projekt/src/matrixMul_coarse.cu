@@ -15,12 +15,9 @@
  *   As : (BS*TM) x BK = TM * BS*BS  słów
  *   Bs : BK x (BS*TN) = TN * BS*BS  słów
  *   razem (TM+TN) * BS*BS słów  -> dla W=1: 2BS^2, W=2: 3BS^2, W=4(2x2): 4BS^2
- * co dokładnie odpowiada formułom z opisu projektu.
  *
- * Kompilacja (lokalnie RTX 3070 Ti, CC 8.6 oraz docelowo GTX 1080, CC 6.1):
- *   nvcc -O3 -arch=sm_86 matrixMul_coarse.cu -o mm        # lokalnie
- *   nvcc -O3 -arch=sm_61 matrixMul_coarse.cu -o mm        # na VDI (GTX 1080)
- * lub wieloarch: -gencode arch=compute_61,code=sm_61 -gencode arch=compute_86,code=sm_86
+ * Kompilacja:
+ *   nvcc -O3 -arch=sm_61 matrixMul_coarse.cu -o mm
  *
  * Uruchomienie:
  *   ./mm -n=3072 -bs=32 -tm=1 -tn=1 -iters=30 -check
@@ -37,10 +34,6 @@
  *   -check      pełna weryfikacja CPU (wolna; używaj dla małych N)
  *   -spot=M     weryfikacja wyrywkowa M losowych elementów (domyślnie 512)
  *   -csv        wypisz jeden wiersz CSV (do zbiorczego pliku wyników)
- *
- * Dane wejściowe są NIEJEDNORODNE (zależne od indeksów, ze znakiem), aby test
- * poprawności wykrywał błędy w organizacji dostępu do danych (transpozycje,
- * przesunięcia indeksów). Patrz funkcja initMatrix().
  * ----------------------------------------------------------------------------
  */
 
@@ -50,7 +43,7 @@
 #include <cmath>
 #include <cuda_runtime.h>
 
-// ------------------------- obsługa błędów CUDA -----------------------------
+// obsługa błędów CUDA 
 #define CUDA_CHECK(call)                                                       \
   do {                                                                         \
     cudaError_t _e = (call);                                                   \
@@ -61,7 +54,7 @@
     }                                                                          \
   } while (0)
 
-// ------------------------- jądro obliczeniowe ------------------------------
+// Kernel
 // BS  - bok bloku wątków (threadIdx.x, threadIdx.y w zakresie 0..BS-1)
 // TM  - liczba wyników na wątek w pionie
 // TN  - liczba wyników na wątek w poziomie
@@ -89,7 +82,7 @@ __global__ void gemmCoarse(const float *__restrict__ A,
 #pragma unroll
     for (int j = 0; j < TN; ++j) acc[i][j] = 0.0f;
 
-  // pętla po blokach (kafelkach) wzdłuż wymiaru K
+  // pętla po blokach wzdłuż wymiaru K
   for (int k0 = 0; k0 < N; k0 += BK) {
     // --- kolektywne ładowanie A do pamięci współdzielonej ---
     // każdy z BS*BS wątków ładuje TM słów A (dostęp łączony po tx)
@@ -108,10 +101,20 @@ __global__ void gemmCoarse(const float *__restrict__ A,
     __syncthreads();  // czekaj aż cały kafelek jest w pamięci współdzielonej
 
     // --- obliczenia na danych z pamięci współdzielonej ---
+#pragma unroll
     for (int k = 0; k < BK; ++k) {
+      // przeniesienie wielokrotnie używanych danych z PW do REJESTRÓW
+      float aReg[TM];
+      float bReg[TN];
+#pragma unroll
+      for (int i = 0; i < TM; ++i) aReg[i] = As[ty + i * BS][k];
+#pragma unroll
+      for (int j = 0; j < TN; ++j) bReg[j] = Bs[k][tx + j * BS];
+      // każdy fragment A użyty TN razy, każdy fragment B użyty TM razy
+#pragma unroll
       for (int i = 0; i < TM; ++i)
-        for (int j = 0; j < TN; ++j)
-          acc[i][j] += As[ty + i * BS][k] * Bs[k][tx + j * BS];
+#pragma unroll
+        for (int j = 0; j < TN; ++j) acc[i][j] += aReg[i] * bReg[j];
     }
     __syncthreads();  // czekaj aż wszyscy skończą, zanim podmienimy kafelek
   }
@@ -127,7 +130,7 @@ __global__ void gemmCoarse(const float *__restrict__ A,
     }
 }
 
-// ------------------------- dane niejednorodne ------------------------------
+// dane niejednorodne
 // Wartości zależne od indeksów, ze znakiem -> błędna organizacja dostępu
 // (np. zamiana wiersza z kolumną) daje inny wynik i zostaje wykryta.
 static inline float aVal(int i, int j) {
@@ -152,7 +155,7 @@ static double cpuDot(int row, int col, int N) {
   return s;
 }
 
-// ------------------------- parsowanie argumentów ---------------------------
+// parsowanie argumentów
 static int getIntArg(int argc, char **argv, const char *key, int def) {
   for (int i = 1; i < argc; ++i) {
     if (strncmp(argv[i], key, strlen(key)) == 0) {
@@ -169,15 +172,13 @@ static bool hasFlag(int argc, char **argv, const char *key) {
   return false;
 }
 
-// ------------------------- launcher zależny od BS,TM,TN --------------------
-// makra ograniczają liczbę instancji szablonu do tych, których faktycznie używamy
 template <int BS, int TM, int TN>
 static float runKernel(const float *dA, const float *dB, float *dC, int N,
                        int iters) {
   dim3 block(BS, BS);
   dim3 grid(N / (BS * TN), N / (BS * TM));
 
-  // rozgrzewka
+  // warmup
   gemmCoarse<BS, TM, TN><<<grid, block>>>(dA, dB, dC, N);
   CUDA_CHECK(cudaGetLastError());
   CUDA_CHECK(cudaDeviceSynchronize());
@@ -207,16 +208,19 @@ static float dispatch(int BS, int TM, int TN, const float *dA, const float *dB,
   // BS = 32
   CASE(32, 1, 1) CASE(32, 1, 2) CASE(32, 2, 1) CASE(32, 2, 2)
   CASE(32, 1, 4) CASE(32, 4, 1) CASE(32, 2, 4) CASE(32, 4, 2) CASE(32, 4, 4)
+  CASE(32, 8, 4) CASE(32, 4, 8) CASE(32, 8, 8)
   // BS = 16
   CASE(16, 1, 1) CASE(16, 1, 2) CASE(16, 2, 1) CASE(16, 2, 2)
   CASE(16, 1, 4) CASE(16, 4, 1) CASE(16, 2, 4) CASE(16, 4, 2) CASE(16, 4, 4)
+  CASE(16, 1, 8) CASE(16, 8, 1) CASE(16, 2, 8) CASE(16, 8, 2)
+  CASE(16, 4, 8) CASE(16, 8, 4) CASE(16, 8, 8)
+  CASE(16, 16, 16) CASE(16, 16, 8) CASE(16, 8, 16)
 #undef CASE
   fprintf(stderr, "Niewspierana kombinacja BS=%d TM=%d TN=%d. "
                   "Dodaj CASE() w dispatch().\n", BS, TM, TN);
   exit(EXIT_FAILURE);
 }
 
-// ------------------------- main --------------------------------------------
 int main(int argc, char **argv) {
   int N     = getIntArg(argc, argv, "-n", 3072);
   int BS    = getIntArg(argc, argv, "-bs", 32);
@@ -293,11 +297,10 @@ int main(int argc, char **argv) {
   //   W=1 -> BS ; W=2 (1x2) -> 4/3*BS ; W=4 (2x2) -> 2*BS
   double cgma = flops / globalReadWords;
 
-  // --- weryfikacja poprawności ---
+  // weryfikacja poprawności
   int errors = 0;
-  const float eps = 1e-2f;  // dane calkowite, ale sumy duze -> luzny prog
+  const float eps = 1e-2f;
   if (doCheck) {
-    // pelne porownanie z referencja CPU (wolne!)
     for (int i = 0; i < N && errors < 10; ++i)
       for (int j = 0; j < N; ++j) {
         double ref = cpuDot(i, j, N);
@@ -309,7 +312,7 @@ int main(int argc, char **argv) {
         }
       }
   } else {
-    // weryfikacja wyrywkowa: spotM losowych elementow
+
     srand(12345);
     for (int s = 0; s < spotM; ++s) {
       int i = rand() % N, j = rand() % N;
@@ -340,6 +343,6 @@ int main(int argc, char **argv) {
   CUDA_CHECK(cudaFree(dA));
   CUDA_CHECK(cudaFree(dB));
   CUDA_CHECK(cudaFree(dC));
-  CUDA_CHECK(cudaDeviceReset());  // wymagane do pelnego sladu w profilerze
+  CUDA_CHECK(cudaDeviceReset());
   return (errors == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
